@@ -25,19 +25,21 @@ export const Seat = ({
 
   // Relative seat position anchored around the oval rim so cards never overlap center/top pot
   const positionClasses = [
-    '-bottom-8 sm:-bottom-10 left-1/2 -translate-x-1/2', // 0: Bottom Center (Self / Primary)
-    'bottom-4 -left-2 sm:left-4',                        // 1: Bottom Left
-    'top-4 -left-2 sm:left-4',                           // 2: Top Left
-    '-top-8 sm:-top-10 left-1/2 -translate-x-1/2',       // 3: Top Center
-    'top-4 -right-2 sm:right-4',                         // 4: Top Right
-    'bottom-4 -right-2 sm:right-4'                       // 5: Bottom Right
+    '-bottom-10 sm:-bottom-12 left-1/2 -translate-x-1/2', // 0: Bottom Center (Self / Primary)
+    'bottom-4 -left-2 sm:left-4',                          // 1: Bottom Left
+    'top-4 -left-2 sm:left-4',                             // 2: Top Left
+    '-top-10 sm:-top-12 left-1/2 -translate-x-1/2',       // 3: Top Center
+    'top-4 -right-2 sm:right-4',                           // 4: Top Right
+    'bottom-4 -right-2 sm:right-4'                         // 5: Bottom Right
   ][positionIndex % 6];
 
   const isSelfCardsMasked = isSelf && cardsHidden && roundState === 'PLAYING' && player.hasSeenCards;
   const canClickToToggle = isSelf && player.hasSeenCards && roundState === 'PLAYING' && onToggleHideCards;
   const isShowdownRevealed = roundState === 'SHOWDOWN' && !player.isPacked && player.cards?.some((c) => c !== '?');
+  const isSelfCardsVisible = isSelf && player.hasSeenCards && !isSelfCardsMasked && player.cards?.some((c) => c !== '?');
+  const shouldSpreadCards = isShowdownRevealed || isSelfCardsVisible;
 
-  const fanClasses = isShowdownRevealed
+  const fanClasses = shouldSpreadCards
     ? ['rotate-0', 'rotate-0', 'rotate-0']
     : [
         '-rotate-6 translate-y-1',
@@ -69,12 +71,12 @@ export const Seat = ({
         </div>
       )}
 
-      {/* Cards Display (Spread clearly at Showdown, fanned during play) */}
+      {/* Cards Display (Spread clearly when seen or at Showdown, fanned when blind/masked) */}
       <div
         onClick={canClickToToggle ? onToggleHideCards : undefined}
         title={canClickToToggle ? (isSelfCardsMasked ? 'Click to show cards' : 'Click to hide cards') : undefined}
         className={`flex mb-1.5 min-h-[64px] sm:min-h-[82px] items-end transition-all duration-300 ${
-          isShowdownRevealed ? 'gap-1.5 z-30' : '-space-x-3 sm:-space-x-3.5'
+          shouldSpreadCards ? 'gap-1.5 z-30' : '-space-x-3 sm:-space-x-3.5'
         } ${canClickToToggle ? 'cursor-pointer' : ''}`}
       >
         {player.cards && player.cards.length > 0 ? (
@@ -83,7 +85,7 @@ export const Seat = ({
               key={idx}
               card={isSelfCardsMasked ? '?' : card}
               faceDown={card === '?' || isSelfCardsMasked}
-              size={isShowdownRevealed || isSelf ? 'md' : 'sm'}
+              size={shouldSpreadCards || isSelf ? 'md' : 'sm'}
               className={`animate-card-land ${fanClasses[idx % 3]} ${
                 player.isWinner ? 'ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.6)]' : ''
               }`}
@@ -146,7 +148,7 @@ export const Seat = ({
           {/* Active Turn Seconds Badge */}
           {isCurrentTurn && turnTimeRemaining > 0 && (
             <div
-              className={`absolute -top-1.5 -left-1.5 text-[10px] font-black rounded-full px-1.5 py-0.5 border border-slate-950 shadow ${
+              className={`absolute -top-1.5 -left-1.5 text-[10px] leading-none font-black rounded-full px-1.5 py-1 border border-slate-950 shadow ${
                 turnTimeRemaining <= 7
                   ? 'bg-rose-500 text-white animate-pulse'
                   : 'bg-amber-400 text-slate-950'
@@ -158,14 +160,14 @@ export const Seat = ({
 
           {/* Dealer Chip Indicator */}
           {isDealer && (
-            <div className="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[10px] font-black rounded-full w-5 h-5 flex items-center justify-center border border-white shadow">
+            <div className="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[10px] leading-none font-black rounded-full w-5 h-5 flex items-center justify-center border border-white shadow">
               D
             </div>
           )}
 
           {/* Winner Ribbon with Exact Amount Won */}
           {player.isWinner && (
-            <div className="absolute -bottom-2.5 whitespace-nowrap bg-gradient-to-r from-amber-500 to-yellow-400 text-black text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full shadow-lg flex items-center gap-0.5">
+            <div className="absolute -bottom-2.5 whitespace-nowrap bg-gradient-to-r from-amber-500 to-yellow-400 text-black text-[10px] leading-none font-extrabold uppercase px-2 py-1 rounded-full shadow-lg flex items-center gap-0.5">
               <Sparkles className="w-2.5 h-2.5" />
               {player.wonAmount > 0 ? `+🪙${player.wonAmount.toLocaleString()}` : 'Won'}
             </div>

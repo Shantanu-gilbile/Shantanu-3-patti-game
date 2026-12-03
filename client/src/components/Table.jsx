@@ -451,10 +451,16 @@ export const Table = ({ onLeaveRoom }) => {
             ? `ROUND ${gameState.roundNumber} • SHOWDOWN`
             : `ROUND ${gameState.roundNumber}`}
         </span>
+
+        {gameState.lastAction && !isDealing && (
+          <div className="bg-slate-950/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[280px] truncate shadow">
+            {gameState.lastAction.message}
+          </div>
+        )}
       </div>
 
       {/* Middle Game Area (Oval Poker Table) */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:px-8 sm:py-14 relative">
+      <main className="flex-1 flex items-center justify-center px-4 py-12 sm:px-8 sm:py-16 relative">
         <div className="w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] max-h-[60vh] rounded-[100px] sm:rounded-[180px] bg-gradient-to-b from-[#195b32] via-[#0f3d20] to-[#0a2c16] border-[10px] sm:border-[16px] border-[#2c180e] shadow-[inset_0_0_80px_rgba(0,0,0,0.8),0_20px_50px_rgba(0,0,0,0.9)] relative flex items-center justify-center">
           {/* Subtle table felt inner pattern & casino markings */}
           <div className="absolute inset-4 rounded-[80px] sm:rounded-[160px] border border-amber-400/20 pointer-events-none opacity-40" />
@@ -556,19 +562,12 @@ export const Table = ({ onLeaveRoom }) => {
 
             {/* Live Felt Poker Chip Stack (visible during active play when not dealing) */}
             {gameState.roundState === 'PLAYING' && !isDealing && gameState.pot > 0 && (
-              <div className="mb-2 pointer-events-none flex flex-col items-center justify-center gap-1 opacity-95">
+              <div className="mb-2 pointer-events-none flex flex-col items-center justify-center gap-1 opacity-95 -translate-y-6">
                 <div className="flex -space-x-1.5">
                   <div className="w-5 h-5 rounded-full bg-rose-600 border-2 border-dashed border-white shadow-md" />
                   <div className="w-5 h-5 rounded-full bg-blue-600 border-2 border-dashed border-white shadow-md" />
                   <div className="w-5 h-5 rounded-full bg-amber-400 border-2 border-dashed border-slate-900 shadow-md" />
                 </div>
-              </div>
-            )}
-
-            {/* Last Action Broadcast Toast */}
-            {gameState.lastAction && !isDealing && (
-              <div className="bg-slate-900/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[280px] truncate shadow">
-                {gameState.lastAction.message}
               </div>
             )}
 

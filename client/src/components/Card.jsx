@@ -34,9 +34,9 @@ export const Card = ({ card, faceDown = false, size = 'md', className = '' }) =>
   // Standard Tailwind v3 dimensions so every breakpoint has valid width/height
   const sizeClasses = {
     sm: 'w-11 h-16 text-xs rounded-md',
-    md: 'w-12 h-[68px] sm:w-14 sm:h-20 text-sm rounded-md',
+    md: 'w-12 h-[72px] sm:w-14 sm:h-20 text-sm rounded-md',
     lg: 'w-14 h-20 sm:w-16 sm:h-24 text-base rounded-lg'
-  }[size] || 'w-12 h-[68px] sm:w-14 sm:h-20 rounded-md';
+  }[size] || 'w-12 h-[72px] sm:w-14 sm:h-20 rounded-md';
 
   if (faceDown || card === '?' || !card) {
     return (
@@ -74,23 +74,23 @@ export const Card = ({ card, faceDown = false, size = 'md', className = '' }) =>
 
   return (
     <div
-      className={`${sizeClasses} bg-white border border-slate-300 shadow-md flex flex-col justify-between p-1 select-none font-semibold relative transition-all duration-300 transform hover:-translate-y-1.5 ${className}`}
+      className={`${sizeClasses} bg-white border border-slate-300 shadow-md flex items-center justify-center select-none font-semibold relative overflow-hidden transition-all duration-300 transform hover:-translate-y-1.5 ${className}`}
       style={{
         boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4)'
       }}
     >
-      <div className={`flex flex-col items-start leading-none ${color}`}>
+      <div className={`absolute top-1 left-1.5 flex flex-col items-center leading-none ${color}`}>
         <span className="font-extrabold text-[11px] sm:text-xs">{rankLabel}</span>
-        <span className="text-[11px] sm:text-xs">{symbol}</span>
+        <span className="text-[10px] sm:text-[11px]">{symbol}</span>
       </div>
 
-      <div className={`self-center text-lg sm:text-2xl leading-none ${color}`}>
+      <div className={`text-lg sm:text-2xl leading-none ${color}`}>
         {symbol}
       </div>
 
-      <div className={`flex flex-col items-start leading-none rotate-180 ${color}`}>
+      <div className={`absolute bottom-1 right-1.5 flex flex-col items-center leading-none rotate-180 ${color}`}>
         <span className="font-extrabold text-[11px] sm:text-xs">{rankLabel}</span>
-        <span className="text-[11px] sm:text-xs">{symbol}</span>
+        <span className="text-[10px] sm:text-[11px]">{symbol}</span>
       </div>
     </div>
   );
