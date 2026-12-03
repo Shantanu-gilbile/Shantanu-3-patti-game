@@ -13,7 +13,8 @@ import {
   Play,
   CheckCircle,
   HelpCircle,
-  Coins
+  Coins,
+  RotateCcw
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
@@ -32,6 +33,21 @@ export const Table = ({ onLeaveRoom }) => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showHandRanksModal, setShowHandRanksModal] = useState(false);
+  const [showRestartModal, setShowRestartModal] = useState(false);
+  const [localTurnTime, setLocalTurnTime] = useState(30);
+
+  // Sync and smoothly count down turn timer
+  useEffect(() => {
+    if (!gameState || gameState.roundState !== 'PLAYING') {
+      setLocalTurnTime(0);
+      return;
+    }
+    setLocalTurnTime(gameState.turnTimeRemaining ?? 30);
+    const interval = setInterval(() => {
+      setLocalTurnTime((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [gameState?.roundState, gameState?.currentTurnPlayerId, gameState?.turnTimeRemaining, gameState?.roundNumber, gameState?.pot]);
 
   // Trigger confetti when self wins
   useEffect(() => {
@@ -122,6 +138,18 @@ export const Table = ({ onLeaveRoom }) => {
 
         {/* Header Right Controls */}
         <div className="flex items-center gap-2">
+          {/* Host Restart Button */}
+          {isHost && (
+            <button
+              onClick={() => setShowRestartModal(true)}
+              className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-amber-400 px-2.5 py-2 rounded-xl border border-amber-500/30 transition active:scale-95"
+              title="Restart Game"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Restart</span>
+            </button>
+          )}
+
           {/* Rules / Hand rankings guide button */}
           <button
             onClick={() => setShowHandRanksModal(true)}
@@ -251,13 +279,34 @@ export const Table = ({ onLeaveRoom }) => {
                 </button>
 
                 {isHost && (
-                  <button
-                    onClick={() => handleAction('game:start')}
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg flex items-center gap-1.5 hover:from-amber-400 hover:to-yellow-400 transition"
-                  >
-                    <Play className="w-3.5 h-3.5" /> Start Round (Host)
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      onClick={() => handleAction('game:start')}
+                      className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg flex items-center gap-1.5 hover:from-amber-400 hover:to-yellow-400 transition active:scale-95"
+                    >
+                      <Play className="w-3.5 h-3.5" /> Start Round (Host)
+                    </button>
+
+                    <button
+                      onClick={() => setShowRestartModal(true)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 shadow-lg flex items-center gap-1.5 transition active:scale-95"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Restart
+                    </button>
+                  </div>
                 )}
+              </div>
+            )}
+
+            {/* Host Restart shortcut during Showdown */}
+            {gameState.roundState === 'SHOWDOWN' && isHost && (
+              <div className="mt-3">
+                <button
+                  onClick={() => setShowRestartModal(true)}
+                  className="px-4 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/40 shadow flex items-center gap-1.5 transition active:scale-95"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Restart Table
+                </button>
               </div>
             )}
           </div>
@@ -270,7 +319,7 @@ export const Table = ({ onLeaveRoom }) => {
                 key={player.id}
                 player={player}
                 isCurrentTurn={gameState.currentTurnPlayerId === player.id}
-                turnTimeRemaining={gameState.turnTimeRemaining}
+                turnTimeRemaining={localTurnTime}
                 isDealer={gameState.players[gameState.dealerIndex]?.id === player.id}
                 positionIndex={player.relativeIndex}
                 isSelf={player.id === user.id}
@@ -307,6 +356,50 @@ export const Table = ({ onLeaveRoom }) => {
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
       />
+
+      {/* Restart Options Modal */}
+      {showRestartModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-slate-900 border border-amber-500/40 rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center">
+            <div className="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-500/40 flex items-center justify-center mx-auto mb-3 text-amber-400">
+              <RotateCcw className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-amber-400 mb-1 font-cinzel">Restart Game</h3>
+            <p className="text-xs text-slate-400 mb-5">
+              Choose how you want to restart the table for all players.
+            </p>
+
+            <div className="space-y-2.5">
+              <button
+                onClick={() => {
+                  handleAction('game:restart', { resetChips: false });
+                  setShowRestartModal(false);
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs font-bold transition active:scale-95"
+              >
+                Restart Round (Keep Current Chips)
+              </button>
+
+              <button
+                onClick={() => {
+                  handleAction('game:restart', { resetChips: true });
+                  setShowRestartModal(false);
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-bold shadow-lg transition active:scale-95"
+              >
+                Full Restart (Reset Chips to 10,000)
+              </button>
+
+              <button
+                onClick={() => setShowRestartModal(false)}
+                className="w-full py-2 px-4 rounded-xl text-slate-400 hover:text-white text-xs font-medium transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Hand Rankings Rules Modal */}
       {showHandRanksModal && (

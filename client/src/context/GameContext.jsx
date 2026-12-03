@@ -18,6 +18,8 @@ export const SocketProvider = ({ children }) => {
 
   const prevTurnRef = useRef(null);
   const prevRoundRef = useRef(null);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   // Initialize socket connection
   useEffect(() => {
@@ -43,18 +45,19 @@ export const SocketProvider = ({ children }) => {
       setPublicRooms(rooms);
     });
 
-    s.on('game:state', (state) => {
+    const handleStateUpdate = (state) => {
+      const currentUser = userRef.current;
       setGameState(state);
 
       // Check turn chime
-      if (state.currentTurnPlayerId === user.id && prevTurnRef.current !== user.id) {
+      if (state.currentTurnPlayerId === currentUser.id && prevTurnRef.current !== currentUser.id) {
         sounds.playTurnAlert();
       }
       prevTurnRef.current = state.currentTurnPlayerId;
 
       // Check win sound
       if (state.roundState === 'SHOWDOWN' && prevRoundRef.current !== 'SHOWDOWN') {
-        const selfWon = state.players.some(p => p.id === user.id && p.isWinner);
+        const selfWon = state.players.some(p => p.id === currentUser.id && p.isWinner);
         if (selfWon) {
           sounds.playWin();
         }
@@ -62,7 +65,7 @@ export const SocketProvider = ({ children }) => {
       prevRoundRef.current = state.roundState;
 
       // Update local chips if player present
-      const self = state.players.find(p => p.id === user.id);
+      const self = state.players.find(p => p.id === currentUser.id);
       if (self) {
         setUser(u => {
           const updated = { ...u, chips: self.chips };
@@ -70,7 +73,12 @@ export const SocketProvider = ({ children }) => {
           return updated;
         });
       }
-    });
+    };
+
+    s.on('game:state', handleStateUpdate);
+    s.on('game:round_ended', handleStateUpdate);
+    s.on('game:round_started', handleStateUpdate);
+    s.on('room:player_left', handleStateUpdate);
 
     s.on('chat:message', (msg) => {
       setChatMessages(prev => [...prev.slice(-40), msg]);

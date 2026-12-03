@@ -114,6 +114,12 @@ export class GameRoom {
       this.hostId = this.players[0].id;
     }
 
+    if (this.players.length > 0) {
+      this.dealerIndex = this.dealerIndex % this.players.length;
+    } else {
+      this.dealerIndex = 0;
+    }
+
     // If active player left during game
     if (this.roundState === 'PLAYING') {
       this.checkRoundEnd();
@@ -126,6 +132,42 @@ export class GameRoom {
     }
 
     return removed;
+  }
+
+  restartGame(resetChips = false) {
+    this.clearTimers();
+    this.roundState = 'WAITING';
+    this.roundNumber = 0;
+    this.pot = 0;
+    this.currentStake = this.config.bootAmount;
+    this.dealerIndex = 0;
+    this.currentTurnIndex = -1;
+    this.turnTimeRemaining = 0;
+    this.sideShowRequest = null;
+
+    this.players.forEach((p) => {
+      p.cards = [];
+      p.isReady = false;
+      p.isBlind = true;
+      p.hasSeenCards = false;
+      p.isPacked = false;
+      p.blindTurnCount = 0;
+      p.currentBet = 0;
+      p.totalBetInRound = 0;
+      p.isWinner = false;
+      if (resetChips || p.chips < this.config.bootAmount) {
+        p.chips = this.config.startingChips;
+      }
+    });
+
+    this.lastAction = {
+      type: 'RESTART',
+      message: resetChips
+        ? `Host restarted the table and reset chips to ${this.config.startingChips.toLocaleString()}.`
+        : 'Host restarted the table.'
+    };
+
+    return true;
   }
 
   getPlayer(playerId) {
@@ -590,6 +632,18 @@ export class GameRoom {
         this.emitState('game:round_started');
       } else {
         this.roundState = 'WAITING';
+        this.pot = 0;
+        this.currentStake = this.config.bootAmount;
+        this.currentTurnIndex = -1;
+        this.players.forEach((p) => {
+          p.cards = [];
+          p.isWinner = false;
+          p.currentBet = 0;
+          p.totalBetInRound = 0;
+          p.isPacked = false;
+          p.isBlind = true;
+          p.hasSeenCards = false;
+        });
         this.emitState('game:state');
       }
     }, this.config.showdownDelaySeconds * 1000);

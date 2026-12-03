@@ -129,6 +129,18 @@ export function registerSocketHandlers(io, roomManager) {
       roomManager.broadcastRoom(room.id, 'game:state');
     });
 
+    socket.on('game:restart', ({ roomId, playerId, resetChips = false }) => {
+      const room = roomManager.getRoom(roomId);
+      if (!room) return;
+      if (room.hostId !== playerId) {
+        return socket.emit('game:error', { message: 'Only the host can restart the game' });
+      }
+
+      room.restartGame(!!resetChips);
+      roomManager.broadcastRoom(room.id, 'game:state');
+      io.emit('lobby:room_list', roomManager.getPublicRooms());
+    });
+
     socket.on('room:kick', ({ roomId, hostId, targetPlayerId }) => {
       const room = roomManager.getRoom(roomId);
       if (!room || room.hostId !== hostId) return;
