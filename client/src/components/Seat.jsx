@@ -35,12 +35,15 @@ export const Seat = ({
 
   const isSelfCardsMasked = isSelf && cardsHidden && roundState === 'PLAYING' && player.hasSeenCards;
   const canClickToToggle = isSelf && player.hasSeenCards && roundState === 'PLAYING' && onToggleHideCards;
+  const isShowdownRevealed = roundState === 'SHOWDOWN' && !player.isPacked && player.cards?.some((c) => c !== '?');
 
-  const fanClasses = [
-    '-rotate-6 translate-y-1',
-    'rotate-0 -translate-y-0.5',
-    'rotate-6 translate-y-1'
-  ];
+  const fanClasses = isShowdownRevealed
+    ? ['rotate-0', 'rotate-0', 'rotate-0']
+    : [
+        '-rotate-6 translate-y-1',
+        'rotate-0 -translate-y-0.5',
+        'rotate-6 translate-y-1'
+      ];
 
   const calloutColors = {
     emerald: 'bg-emerald-600/95 text-white border-emerald-300',
@@ -66,11 +69,13 @@ export const Seat = ({
         </div>
       )}
 
-      {/* Cards Display (Naturally Fanned) */}
+      {/* Cards Display (Spread clearly at Showdown, fanned during play) */}
       <div
         onClick={canClickToToggle ? onToggleHideCards : undefined}
         title={canClickToToggle ? (isSelfCardsMasked ? 'Click to show cards' : 'Click to hide cards') : undefined}
-        className={`flex -space-x-5 mb-1.5 min-h-[54px] sm:min-h-[80px] items-end ${canClickToToggle ? 'cursor-pointer' : ''}`}
+        className={`flex mb-1.5 min-h-[64px] sm:min-h-[82px] items-end transition-all duration-300 ${
+          isShowdownRevealed ? 'gap-1.5 z-30' : '-space-x-3 sm:-space-x-3.5'
+        } ${canClickToToggle ? 'cursor-pointer' : ''}`}
       >
         {player.cards && player.cards.length > 0 ? (
           player.cards.slice(0, dealtCardCount).map((card, idx) => (
@@ -78,8 +83,10 @@ export const Seat = ({
               key={idx}
               card={isSelfCardsMasked ? '?' : card}
               faceDown={card === '?' || isSelfCardsMasked}
-              size={isSelf ? 'md' : 'sm'}
-              className={`animate-card-land ${fanClasses[idx % 3]} ${player.isWinner ? 'ring-2 ring-amber-400 animate-pulse' : ''}`}
+              size={isShowdownRevealed || isSelf ? 'md' : 'sm'}
+              className={`animate-card-land ${fanClasses[idx % 3]} ${
+                player.isWinner ? 'ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.6)]' : ''
+              }`}
             />
           ))
         ) : (

@@ -4,7 +4,7 @@ import { Lobby } from './components/Lobby';
 import { Table } from './components/Table';
 
 function App() {
-  const { socket, user, gameState, connected } = useGame();
+  const { socket, user, gameState, connected, leaveRoom } = useGame();
 
   // Check URL parameters for direct room join (e.g. ?room=ABCD12)
   useEffect(() => {
@@ -37,12 +37,10 @@ function App() {
   };
 
   const handleLeaveRoom = () => {
-    if (socket && gameState) {
-      socket.emit('room:leave', { playerId: user.id });
-      // clear URL parameter if present
-      if (window.history.pushState) {
-        window.history.pushState({}, document.title, window.location.pathname);
-      }
+    leaveRoom();
+    // clear URL parameter if present
+    if (window.history.pushState) {
+      window.history.pushState({}, document.title, window.location.pathname);
     }
   };
 

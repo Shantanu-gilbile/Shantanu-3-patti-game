@@ -106,6 +106,15 @@ export const SocketProvider = ({ children }) => {
     s.on('room:kicked', (data) => {
       alert(data.message || 'You were kicked from the room.');
       setGameState(null);
+      setChatMessages([]);
+      setReactions([]);
+      s.emit('lobby:get_rooms');
+    });
+
+    s.on('room:left', () => {
+      setGameState(null);
+      setChatMessages([]);
+      setReactions([]);
       s.emit('lobby:get_rooms');
     });
 
@@ -141,6 +150,16 @@ export const SocketProvider = ({ children }) => {
     }
   };
 
+  const leaveRoom = () => {
+    if (socket && userRef.current) {
+      socket.emit('room:leave', { playerId: userRef.current.id });
+      socket.emit('lobby:get_rooms');
+    }
+    setGameState(null);
+    setChatMessages([]);
+    setReactions([]);
+  };
+
   return (
     <SocketContext.Provider value={{
       socket,
@@ -149,6 +168,7 @@ export const SocketProvider = ({ children }) => {
       setUser,
       updateProfile,
       claimDailyTopup,
+      leaveRoom,
       gameState,
       publicRooms,
       chatMessages,

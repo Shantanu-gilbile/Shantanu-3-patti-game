@@ -255,6 +255,7 @@ export function registerSocketHandlers(io, roomManager) {
         socket.leave(res.room.id);
         io.emit('lobby:room_list', roomManager.getPublicRooms());
       }
+      socket.emit('room:left');
     });
 
     // Disconnect

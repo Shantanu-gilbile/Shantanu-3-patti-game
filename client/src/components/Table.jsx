@@ -514,7 +514,7 @@ export const Table = ({ onLeaveRoom }) => {
           )}
 
           {/* Center: Round Summary, Last Action & Host Controls */}
-          <div className="flex flex-col items-center justify-center z-30 text-center max-w-xs sm:max-w-sm px-2">
+          <div className="flex flex-col items-center justify-center z-30 text-center max-w-xs sm:max-w-sm px-2 -translate-y-4 sm:-translate-y-6">
             {/* Round Winnings Summary (shown after each round in SHOWDOWN and WAITING) */}
             {gameState.lastRoundSummary && gameState.roundState !== 'PLAYING' && (
               <div className="mb-2 bg-slate-950/90 backdrop-blur-md border border-amber-500/50 rounded-2xl px-4 py-2.5 shadow-2xl w-full animate-fade-in">
@@ -607,17 +607,7 @@ export const Table = ({ onLeaveRoom }) => {
               </div>
             )}
 
-            {/* Host Restart shortcut during Showdown */}
-            {gameState.roundState === 'SHOWDOWN' && isHost && (
-              <div className="mt-3">
-                <button
-                  onClick={() => setShowRestartModal(true)}
-                  className="px-4 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/40 shadow flex items-center gap-1.5 transition active:scale-95"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Restart Table
-                </button>
-              </div>
-            )}
+            {/* Host Restart shortcut during Showdown removed from center to keep Seat 0 cards fully visible (Host Restart remains in top header) */}
           </div>
 
           {/* Render Player Seats */}

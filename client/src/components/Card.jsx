@@ -31,12 +31,12 @@ const RANK_LABELS = {
 };
 
 export const Card = ({ card, faceDown = false, size = 'md', className = '' }) => {
-  // Size classes
+  // Standard Tailwind v3 dimensions so every breakpoint has valid width/height
   const sizeClasses = {
-    sm: 'w-9 h-13 text-xs rounded-sm',
-    md: 'w-13 h-19 sm:w-14 sm:h-20 text-sm rounded-md',
-    lg: 'w-18 h-26 sm:w-20 sm:h-28 text-base rounded-lg'
-  }[size] || 'w-13 h-19 rounded-md';
+    sm: 'w-11 h-16 text-xs rounded-md',
+    md: 'w-12 h-[68px] sm:w-14 sm:h-20 text-sm rounded-md',
+    lg: 'w-14 h-20 sm:w-16 sm:h-24 text-base rounded-lg'
+  }[size] || 'w-12 h-[68px] sm:w-14 sm:h-20 rounded-md';
 
   if (faceDown || card === '?' || !card) {
     return (
@@ -79,18 +79,18 @@ export const Card = ({ card, faceDown = false, size = 'md', className = '' }) =>
         boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4)'
       }}
     >
-      <div className={`flex flex-col items-center leading-none ${color}`}>
-        <span className="font-bold">{rankLabel}</span>
-        <span className="text-xs">{symbol}</span>
+      <div className={`flex flex-col items-start leading-none ${color}`}>
+        <span className="font-extrabold text-[11px] sm:text-xs">{rankLabel}</span>
+        <span className="text-[11px] sm:text-xs">{symbol}</span>
       </div>
 
       <div className={`self-center text-lg sm:text-2xl leading-none ${color}`}>
         {symbol}
       </div>
 
-      <div className={`flex flex-col items-center leading-none rotate-180 ${color}`}>
-        <span className="font-bold">{rankLabel}</span>
-        <span className="text-xs">{symbol}</span>
+      <div className={`flex flex-col items-start leading-none rotate-180 ${color}`}>
+        <span className="font-extrabold text-[11px] sm:text-xs">{rankLabel}</span>
+        <span className="text-[11px] sm:text-xs">{symbol}</span>
       </div>
     </div>
   );
