@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { Seat } from './Seat';
+import { Card } from './Card';
 import { ActionBar } from './ActionBar';
 import { ChatBox } from './ChatBox';
 import confetti from 'canvas-confetti';
@@ -17,6 +18,15 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
+
+const SEAT_DEST_COORDS = [
+  { x: '50%', y: '86%', rot: '0deg' },    // 0: Bottom Center (Self)
+  { x: '13%', y: '68%', rot: '-18deg' },  // 1: Bottom Left
+  { x: '13%', y: '28%', rot: '-12deg' },  // 2: Top Left
+  { x: '50%', y: '10%', rot: '0deg' },    // 3: Top Center
+  { x: '87%', y: '28%', rot: '12deg' },   // 4: Top Right
+  { x: '87%', y: '68%', rot: '18deg' }    // 5: Bottom Right
+];
 
 export const Table = ({ onLeaveRoom }) => {
   const {
@@ -36,6 +46,103 @@ export const Table = ({ onLeaveRoom }) => {
   const [showRestartModal, setShowRestartModal] = useState(false);
   const [localTurnTime, setLocalTurnTime] = useState(30);
   const [cardsHidden, setCardsHidden] = useState(false);
+  const [isDealing, setIsDealing] = useState(false);
+  const [flyingCards, setFlyingCards] = useState([]);
+  const [dealtCounts, setDealtCounts] = useState({});
+
+  const prevRoundNumberRef = useRef(null);
+  const dealTimersRef = useRef([]);
+
+  // Clear dealing animation timers helper
+  const clearDealTimers = () => {
+    dealTimersRef.current.forEach((t) => clearTimeout(t));
+    dealTimersRef.current = [];
+  };
+
+  // Realistic clockwise card distribution animation when a round starts
+  useEffect(() => {
+    if (!gameState) return;
+
+    if (prevRoundNumberRef.current === null) {
+      prevRoundNumberRef.current = gameState.roundNumber || 0;
+      return;
+    }
+
+    if (gameState.roundState !== 'PLAYING') {
+      clearDealTimers();
+      setIsDealing(false);
+      setFlyingCards([]);
+      setDealtCounts({});
+      prevRoundNumberRef.current = gameState.roundNumber || 0;
+      return;
+    }
+
+    if (gameState.roundNumber > prevRoundNumberRef.current) {
+      prevRoundNumberRef.current = gameState.roundNumber;
+      clearDealTimers();
+
+      const players = gameState.players || [];
+      const maxP = gameState.config?.maxPlayers || 6;
+      const selfP = players.find((p) => p.id === user.id);
+      const selfSeat = selfP ? selfP.seatIndex : 0;
+
+      // Build clockwise dealing order starting left of dealer
+      const dealOrder = [];
+      for (let offset = 1; offset <= players.length; offset++) {
+        const idx = (gameState.dealerIndex + offset) % players.length;
+        const p = players[idx];
+        if (p && (p.cardCount > 0 || (p.cards && p.cards.length > 0))) {
+          const relIdx = (p.seatIndex - selfSeat + maxP) % maxP;
+          dealOrder.push({ id: p.id, relIdx });
+        }
+      }
+
+      if (dealOrder.length === 0) return;
+
+      setIsDealing(true);
+      setDealtCounts({});
+      setFlyingCards([]);
+
+      const STEP_MS = 105;
+      const FLY_MS = 250;
+      const totalCards = dealOrder.length * 3;
+
+      for (let step = 0; step < totalCards; step++) {
+        const target = dealOrder[step % dealOrder.length];
+        const coords = SEAT_DEST_COORDS[target.relIdx % 6];
+        const flyId = `${gameState.roundNumber}-${step}`;
+
+        const launchTimer = setTimeout(() => {
+          sounds.playCardDeal();
+          setFlyingCards((prev) => [
+            ...prev,
+            { id: flyId, destX: coords.x, destY: coords.y, destRot: coords.rot }
+          ]);
+        }, step * STEP_MS);
+
+        const landTimer = setTimeout(() => {
+          setFlyingCards((prev) => prev.filter((c) => c.id !== flyId));
+          setDealtCounts((prev) => ({
+            ...prev,
+            [target.id]: (prev[target.id] || 0) + 1
+          }));
+        }, step * STEP_MS + FLY_MS);
+
+        dealTimersRef.current.push(launchTimer, landTimer);
+      }
+
+      const finishTimer = setTimeout(() => {
+        setIsDealing(false);
+        setFlyingCards([]);
+      }, (totalCards - 1) * STEP_MS + FLY_MS + 120);
+
+      dealTimersRef.current.push(finishTimer);
+    }
+  }, [gameState?.roundState, gameState?.roundNumber]);
+
+  useEffect(() => {
+    return () => clearDealTimers();
+  }, []);
 
   // Reset local card visibility when a new round starts or at showdown
   useEffect(() => {
@@ -261,6 +368,42 @@ export const Table = ({ onLeaveRoom }) => {
           {/* Subtle table felt inner pattern */}
           <div className="absolute inset-4 rounded-[80px] sm:rounded-[160px] border border-amber-400/20 pointer-events-none opacity-40" />
 
+          {/* Center Deck & Flying Card Distribution Overlay */}
+          {isDealing && gameState.roundState === 'PLAYING' && (
+            <>
+              {/* Center Deck Stack */}
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center">
+                <div className="relative">
+                  <div className="absolute -top-1 -left-1 opacity-75">
+                    <Card faceDown={true} size="sm" />
+                  </div>
+                  <div className="absolute -top-0.5 -left-0.5 opacity-90">
+                    <Card faceDown={true} size="sm" />
+                  </div>
+                  <Card faceDown={true} size="sm" className="shadow-2xl" />
+                </div>
+                <span className="mt-1.5 text-[10px] font-cinzel tracking-widest uppercase text-amber-300 bg-black/75 px-2.5 py-0.5 rounded-full border border-amber-500/40 shadow">
+                  Dealing...
+                </span>
+              </div>
+
+              {/* Flying Cards Animating to Seats */}
+              {flyingCards.map((fc) => (
+                <div
+                  key={fc.id}
+                  style={{
+                    '--dest-x': fc.destX,
+                    '--dest-y': fc.destY,
+                    '--dest-rot': fc.destRot
+                  }}
+                  className="absolute z-40 pointer-events-none animate-fly-card"
+                >
+                  <Card faceDown={true} size="sm" className="shadow-2xl" />
+                </div>
+              ))}
+            </>
+          )}
+
           {/* Center: Round Summary, Last Action & Host Controls */}
           <div className="flex flex-col items-center justify-center z-30 text-center max-w-xs sm:max-w-sm px-2">
             {/* Round Winnings Summary (shown after each round in SHOWDOWN and WAITING) */}
@@ -298,7 +441,7 @@ export const Table = ({ onLeaveRoom }) => {
             )}
 
             {/* Last Action Broadcast Toast */}
-            {gameState.lastAction && (
+            {gameState.lastAction && !isDealing && (
               <div className="bg-slate-900/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[280px] truncate shadow">
                 {gameState.lastAction.message}
               </div>
@@ -368,6 +511,7 @@ export const Table = ({ onLeaveRoom }) => {
                 cardsHidden={cardsHidden}
                 roundState={gameState.roundState}
                 onToggleHideCards={() => setCardsHidden((h) => !h)}
+                dealtCardCount={isDealing ? (dealtCounts[player.id] ?? 0) : 3}
               />
             );
           })}
@@ -383,6 +527,7 @@ export const Table = ({ onLeaveRoom }) => {
           disabled={gameState.roundState !== 'PLAYING'}
           cardsHidden={cardsHidden}
           onToggleHideCards={() => setCardsHidden((h) => !h)}
+          isDealing={isDealing}
         />
       </footer>
 

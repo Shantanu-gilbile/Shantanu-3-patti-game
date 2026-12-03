@@ -12,7 +12,8 @@ export const Seat = ({
   reaction,
   cardsHidden = false,
   roundState = 'WAITING',
-  onToggleHideCards
+  onToggleHideCards,
+  dealtCardCount = 3
 }) => {
   if (!player) return null;
 
@@ -47,21 +48,21 @@ export const Seat = ({
       <div
         onClick={canClickToToggle ? onToggleHideCards : undefined}
         title={canClickToToggle ? (isSelfCardsMasked ? 'Click to show cards' : 'Click to hide cards') : undefined}
-        className={`flex -space-x-5 mb-1 ${canClickToToggle ? 'cursor-pointer' : ''}`}
+        className={`flex -space-x-5 mb-1 min-h-[54px] sm:min-h-[80px] items-end ${canClickToToggle ? 'cursor-pointer' : ''}`}
       >
         {player.cards && player.cards.length > 0 ? (
-          player.cards.map((card, idx) => (
+          player.cards.slice(0, dealtCardCount).map((card, idx) => (
             <Card
               key={idx}
               card={isSelfCardsMasked ? '?' : card}
               faceDown={card === '?' || isSelfCardsMasked}
               size={isSelf ? 'md' : 'sm'}
-              className={player.isWinner ? 'ring-2 ring-amber-400 animate-pulse' : ''}
+              className={`animate-card-land ${player.isWinner ? 'ring-2 ring-amber-400 animate-pulse' : ''}`}
             />
           ))
         ) : (
-          player.cardCount > 0 && [0, 1, 2].map((_, idx) => (
-            <Card key={idx} faceDown={true} size={isSelf ? 'md' : 'sm'} />
+          player.cardCount > 0 && Array.from({ length: Math.min(player.cardCount, dealtCardCount) }).map((_, idx) => (
+            <Card key={idx} faceDown={true} size={isSelf ? 'md' : 'sm'} className="animate-card-land" />
           ))
         )}
       </div>

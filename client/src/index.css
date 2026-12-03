@@ -29,3 +29,40 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.4);
 }
+
+@keyframes flyCardToSeat {
+  0% {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.85) rotate(0deg);
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    left: var(--dest-x, 50%);
+    top: var(--dest-y, 85%);
+    transform: translate(-50%, -50%) scale(0.95) rotate(var(--dest-rot, 0deg));
+    opacity: 0.85;
+  }
+}
+
+.animate-fly-card {
+  animation: flyCardToSeat 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardLand {
+  0% {
+    transform: scale(0.65) translateY(-10px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-card-land {
+  animation: cardLand 0.18s ease-out forwards;
+}

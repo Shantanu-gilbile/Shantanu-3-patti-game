@@ -8,7 +8,8 @@ export const ActionBar = ({
   onAction,
   disabled,
   cardsHidden = false,
-  onToggleHideCards
+  onToggleHideCards,
+  isDealing = false
 }) => {
   if (!gameState || !selfPlayer) return null;
 
@@ -28,6 +29,14 @@ export const ActionBar = ({
   React.useEffect(() => {
     setRaiseAmount(minChaal);
   }, [minChaal]);
+
+  if (isDealing && isPlaying) {
+    return (
+      <div className="bg-slate-900/90 backdrop-blur-md border border-amber-500/30 rounded-2xl p-3 text-center text-sm text-amber-300 font-medium max-w-xl mx-auto shadow-2xl animate-pulse">
+        🃏 Dealing cards to players...
+      </div>
+    );
+  }
 
   if (!isPlaying || isPacked) {
     return (
