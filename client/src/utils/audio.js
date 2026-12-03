@@ -79,6 +79,47 @@ class SoundController {
     noise.start();
   }
 
+  playCardShuffle() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    // Quick 4-snap riffle sound
+    [0, 0.07, 0.14, 0.21].forEach((delay) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, this.ctx.currentTime + delay);
+      osc.frequency.exponentialRampToValueAtTime(90, this.ctx.currentTime + delay + 0.04);
+
+      gain.gain.setValueAtTime(0.12, this.ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.005, this.ctx.currentTime + delay + 0.04);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(this.ctx.currentTime + delay);
+      osc.stop(this.ctx.currentTime + delay + 0.045);
+    });
+  }
+
+  playTick() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.005, this.ctx.currentTime + 0.04);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.045);
+  }
+
   playCardDeal() {
     if (this.muted) return;
     this.init();
@@ -107,6 +148,47 @@ class SoundController {
     gain.connect(this.ctx.destination);
 
     noise.start();
+  }
+
+  playCardShuffle() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    // Quick 4-snap riffle sound
+    [0, 0.07, 0.14, 0.21].forEach((delay) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, this.ctx.currentTime + delay);
+      osc.frequency.exponentialRampToValueAtTime(90, this.ctx.currentTime + delay + 0.04);
+
+      gain.gain.setValueAtTime(0.12, this.ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.005, this.ctx.currentTime + delay + 0.04);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(this.ctx.currentTime + delay);
+      osc.stop(this.ctx.currentTime + delay + 0.045);
+    });
+  }
+
+  playTick() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.005, this.ctx.currentTime + 0.04);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.045);
   }
 
   playTurnAlert() {

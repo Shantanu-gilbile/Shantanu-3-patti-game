@@ -18,6 +18,7 @@ export const SocketProvider = ({ children }) => {
 
   const prevTurnRef = useRef(null);
   const prevRoundRef = useRef(null);
+  const prevPotRef = useRef(0);
   const userRef = useRef(user);
   userRef.current = user;
 
@@ -48,6 +49,12 @@ export const SocketProvider = ({ children }) => {
     const handleStateUpdate = (state) => {
       const currentUser = userRef.current;
       setGameState(state);
+
+      // Play chip sound when pot grows (from any player's bet or boot)
+      if (state.pot > prevPotRef.current && state.roundState === 'PLAYING') {
+        sounds.playChip();
+      }
+      prevPotRef.current = state.pot || 0;
 
       // Check turn chime
       if (state.currentTurnPlayerId === currentUser.id && prevTurnRef.current !== currentUser.id) {

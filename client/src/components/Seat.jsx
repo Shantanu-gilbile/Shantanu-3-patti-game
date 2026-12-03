@@ -13,7 +13,8 @@ export const Seat = ({
   cardsHidden = false,
   roundState = 'WAITING',
   onToggleHideCards,
-  dealtCardCount = 3
+  dealtCardCount = 3,
+  actionCallout = null
 }) => {
   if (!player) return null;
 
@@ -35,20 +36,41 @@ export const Seat = ({
   const isSelfCardsMasked = isSelf && cardsHidden && roundState === 'PLAYING' && player.hasSeenCards;
   const canClickToToggle = isSelf && player.hasSeenCards && roundState === 'PLAYING' && onToggleHideCards;
 
+  const fanClasses = [
+    '-rotate-6 translate-y-1',
+    'rotate-0 -translate-y-0.5',
+    'rotate-6 translate-y-1'
+  ];
+
+  const calloutColors = {
+    emerald: 'bg-emerald-600/95 text-white border-emerald-300',
+    amber: 'bg-amber-500/95 text-slate-950 border-yellow-200',
+    rose: 'bg-rose-700/95 text-white border-rose-300',
+    cyan: 'bg-cyan-600/95 text-white border-cyan-300',
+    purple: 'bg-purple-600/95 text-white border-purple-300'
+  };
+
   return (
     <div className={`absolute ${positionClasses} flex flex-col items-center z-20 transition-all duration-300`}>
       {/* Floating Reaction Bubble */}
       {reaction && (
-        <div className="absolute -top-10 animate-bounce bg-black/80 px-2 py-1 rounded-full text-2xl border border-amber-400 z-50">
+        <div className="absolute -top-11 animate-bounce bg-black/85 px-2.5 py-1 rounded-full text-2xl border border-amber-400 z-50 shadow-xl">
           {reaction.emoji}
         </div>
       )}
 
-      {/* Cards Display */}
+      {/* Floating Action Callout Pill */}
+      {actionCallout && !reaction && (
+        <div className={`absolute -top-8 z-40 whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full border shadow-lg animate-callout ${calloutColors[actionCallout.tone] || calloutColors.amber}`}>
+          {actionCallout.label}
+        </div>
+      )}
+
+      {/* Cards Display (Naturally Fanned) */}
       <div
         onClick={canClickToToggle ? onToggleHideCards : undefined}
         title={canClickToToggle ? (isSelfCardsMasked ? 'Click to show cards' : 'Click to hide cards') : undefined}
-        className={`flex -space-x-5 mb-1 min-h-[54px] sm:min-h-[80px] items-end ${canClickToToggle ? 'cursor-pointer' : ''}`}
+        className={`flex -space-x-5 mb-1.5 min-h-[54px] sm:min-h-[80px] items-end ${canClickToToggle ? 'cursor-pointer' : ''}`}
       >
         {player.cards && player.cards.length > 0 ? (
           player.cards.slice(0, dealtCardCount).map((card, idx) => (
@@ -57,12 +79,12 @@ export const Seat = ({
               card={isSelfCardsMasked ? '?' : card}
               faceDown={card === '?' || isSelfCardsMasked}
               size={isSelf ? 'md' : 'sm'}
-              className={`animate-card-land ${player.isWinner ? 'ring-2 ring-amber-400 animate-pulse' : ''}`}
+              className={`animate-card-land ${fanClasses[idx % 3]} ${player.isWinner ? 'ring-2 ring-amber-400 animate-pulse' : ''}`}
             />
           ))
         ) : (
           player.cardCount > 0 && Array.from({ length: Math.min(player.cardCount, dealtCardCount) }).map((_, idx) => (
-            <Card key={idx} faceDown={true} size={isSelf ? 'md' : 'sm'} className="animate-card-land" />
+            <Card key={idx} faceDown={true} size={isSelf ? 'md' : 'sm'} className={`animate-card-land ${fanClasses[idx % 3]}`} />
           ))
         )}
       </div>
@@ -104,15 +126,28 @@ export const Seat = ({
         <div
           className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-2xl sm:text-3xl bg-slate-900 border-2 shadow-xl relative transition-all ${
             player.isWinner
-              ? 'border-amber-400 ring-4 ring-amber-400/50 scale-105'
+              ? 'border-amber-400 ring-4 ring-amber-400/50 scale-105 shadow-[0_0_25px_rgba(251,191,36,0.55)]'
               : isCurrentTurn
-              ? 'border-amber-400 scale-105'
+              ? 'border-amber-400 scale-105 shadow-[0_0_22px_rgba(251,191,36,0.45)]'
               : player.isPacked
               ? 'border-slate-700 opacity-50 grayscale'
               : 'border-slate-600'
           }`}
         >
           {player.avatar}
+
+          {/* Active Turn Seconds Badge */}
+          {isCurrentTurn && turnTimeRemaining > 0 && (
+            <div
+              className={`absolute -top-1.5 -left-1.5 text-[10px] font-black rounded-full px-1.5 py-0.5 border border-slate-950 shadow ${
+                turnTimeRemaining <= 7
+                  ? 'bg-rose-500 text-white animate-pulse'
+                  : 'bg-amber-400 text-slate-950'
+              }`}
+            >
+              {turnTimeRemaining}s
+            </div>
+          )}
 
           {/* Dealer Chip Indicator */}
           {isDealer && (
