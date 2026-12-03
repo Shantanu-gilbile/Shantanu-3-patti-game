@@ -35,6 +35,7 @@ export class GameRoom {
     this.pot = 0;
     this.roundNumber = 0;
     this.lastAction = null;
+    this.lastRoundSummary = null;
     this.sideShowRequest = null; // { fromId, toId, timeout }
 
     // Timers
@@ -85,7 +86,9 @@ export class GameRoom {
       blindTurnCount: 0,
       currentBet: 0,
       totalBetInRound: 0,
-      isWinner: false
+      isWinner: false,
+      wonAmount: 0,
+      netGain: 0
     };
 
     if (this.players.length === 0) {
@@ -144,6 +147,7 @@ export class GameRoom {
     this.currentTurnIndex = -1;
     this.turnTimeRemaining = 0;
     this.sideShowRequest = null;
+    this.lastRoundSummary = null;
 
     this.players.forEach((p) => {
       p.cards = [];
@@ -155,6 +159,8 @@ export class GameRoom {
       p.currentBet = 0;
       p.totalBetInRound = 0;
       p.isWinner = false;
+      p.wonAmount = 0;
+      p.netGain = 0;
       if (resetChips || p.chips < this.config.bootAmount) {
         p.chips = this.config.startingChips;
       }
@@ -251,6 +257,8 @@ export class GameRoom {
 
     this.players.forEach(p => {
       p.isWinner = false;
+      p.wonAmount = 0;
+      p.netGain = 0;
       if (p.chips >= this.config.bootAmount && p.isConnected) {
         p.isPacked = false;
         p.hasSeenCards = false;
@@ -574,16 +582,37 @@ export class GameRoom {
     if (active.length === 1) {
       // Single survivor wins pot immediately without showing
       const winner = active[0];
-      winner.chips += this.pot;
+      const wonAmount = this.pot;
+      const netGain = wonAmount - winner.totalBetInRound;
+      winner.chips += wonAmount;
       winner.isWinner = true;
+      winner.wonAmount = wonAmount;
+      winner.netGain = netGain;
       this.roundState = 'SHOWDOWN';
       this.clearTurnTimer();
+
+      this.lastRoundSummary = {
+        roundNumber: this.roundNumber,
+        pot: this.pot,
+        type: 'FOLD_WIN',
+        winners: [
+          {
+            id: winner.id,
+            name: winner.name,
+            avatar: winner.avatar,
+            wonAmount,
+            totalBet: winner.totalBetInRound,
+            netGain,
+            handName: null
+          }
+        ]
+      };
 
       this.lastAction = {
         playerId: winner.id,
         type: 'WINNER',
-        amount: this.pot,
-        message: `${winner.name} wins the pot of ${this.pot} chips!`
+        amount: wonAmount,
+        message: `${winner.name} won ${wonAmount} chips (net +${netGain})!`
       };
 
       this.scheduleNextRound();
@@ -602,20 +631,51 @@ export class GameRoom {
     const winners = determineWinners(candidates);
 
     const share = Math.floor(this.pot / winners.length);
-    winners.forEach(wId => {
+    const remainder = this.pot - share * winners.length;
+    const winnerSummaries = [];
+
+    winners.forEach((wId, idx) => {
       const p = this.getPlayer(wId);
       if (p) {
-        p.chips += share;
+        const wonAmount = share + (idx === 0 ? remainder : 0);
+        const netGain = wonAmount - p.totalBetInRound;
+        p.chips += wonAmount;
         p.isWinner = true;
+        p.wonAmount = wonAmount;
+        p.netGain = netGain;
+
+        let handName = null;
+        try {
+          handName = evaluateHand(p.cards).typeName;
+        } catch (e) {
+          // ignore
+        }
+
+        winnerSummaries.push({
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          wonAmount,
+          totalBet: p.totalBetInRound,
+          netGain,
+          handName
+        });
       }
     });
 
-    const winnerNames = winners.map(wId => this.getPlayer(wId)?.name).join(' & ');
+    this.lastRoundSummary = {
+      roundNumber: this.roundNumber,
+      pot: this.pot,
+      type: 'SHOWDOWN',
+      winners: winnerSummaries
+    };
+
+    const winnerNames = winnerSummaries.map(w => `${w.name} (+${w.wonAmount})`).join(' & ');
     this.lastAction = {
       winners,
       type: 'SHOWDOWN_WINNER',
       amount: share,
-      message: `${winnerNames} won ${this.pot} chips at Showdown!`
+      message: `${winnerNames} won at Showdown!`
     };
 
     this.scheduleNextRound();
@@ -638,6 +698,8 @@ export class GameRoom {
         this.players.forEach((p) => {
           p.cards = [];
           p.isWinner = false;
+          p.wonAmount = 0;
+          p.netGain = 0;
           p.currentBet = 0;
           p.totalBetInRound = 0;
           p.isPacked = false;
@@ -672,6 +734,7 @@ export class GameRoom {
       turnTimeRemaining: this.turnTimeRemaining,
       hostId: this.hostId,
       lastAction: this.lastAction,
+      lastRoundSummary: this.lastRoundSummary,
       sideShowRequest: this.sideShowRequest,
       canShow: isTwoPlayersRemaining && this.roundState === 'PLAYING',
       config: {
@@ -707,6 +770,8 @@ export class GameRoom {
           hasSeenCards: p.hasSeenCards,
           isPacked: p.isPacked,
           isWinner: p.isWinner,
+          wonAmount: p.wonAmount || 0,
+          netGain: p.netGain || 0,
           currentBet: p.currentBet,
           totalBetInRound: p.totalBetInRound,
           cardCount: p.cards.length,

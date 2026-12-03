@@ -35,6 +35,14 @@ export const Table = ({ onLeaveRoom }) => {
   const [showHandRanksModal, setShowHandRanksModal] = useState(false);
   const [showRestartModal, setShowRestartModal] = useState(false);
   const [localTurnTime, setLocalTurnTime] = useState(30);
+  const [cardsHidden, setCardsHidden] = useState(false);
+
+  // Reset local card visibility when a new round starts or at showdown
+  useEffect(() => {
+    if (gameState?.roundState !== 'PLAYING') {
+      setCardsHidden(false);
+    }
+  }, [gameState?.roundNumber, gameState?.roundState]);
 
   // Sync and smoothly count down turn timer
   useEffect(() => {
@@ -223,49 +231,82 @@ export const Table = ({ onLeaveRoom }) => {
         </div>
       )}
 
+      {/* Top Pot & Round HUD (Always visible on top, never covered by cards) */}
+      <div className="bg-slate-900/75 backdrop-blur-md border-b border-amber-500/20 px-4 py-2 flex flex-wrap items-center justify-center gap-3 sm:gap-6 z-30 shadow-lg">
+        <div className="flex items-center gap-2 bg-black/60 px-3.5 py-1 rounded-full border border-amber-500/40">
+          <Coins className="w-4 h-4 text-amber-400 animate-pulse" />
+          <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pot Size:</span>
+          <span className="text-sm sm:text-base font-black text-amber-400 font-cinzel">
+            🪙 {gameState.pot.toLocaleString()}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 bg-black/40 px-3 py-1 rounded-full border border-white/10 text-xs">
+          <span className="text-slate-400">Stake:</span>
+          <span className="text-amber-300 font-bold">🪙 {gameState.currentStake.toLocaleString()}</span>
+        </div>
+
+        <span className="text-[11px] font-cinzel tracking-widest uppercase text-amber-300/90 bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">
+          {gameState.roundState === 'WAITING'
+            ? 'WAITING TO START'
+            : gameState.roundState === 'SHOWDOWN'
+            ? `ROUND ${gameState.roundNumber} • SHOWDOWN`
+            : `ROUND ${gameState.roundNumber}`}
+        </span>
+      </div>
+
       {/* Middle Game Area (Oval Poker Table) */}
-      <main className="flex-1 flex items-center justify-center p-2 sm:p-6 relative">
-        <div className="w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] max-h-[72vh] rounded-[100px] sm:rounded-[180px] bg-gradient-to-b from-[#195b32] via-[#0f3d20] to-[#0a2c16] border-[10px] sm:border-[16px] border-[#2c180e] shadow-[inset_0_0_80px_rgba(0,0,0,0.8),0_20px_50px_rgba(0,0,0,0.9)] relative flex items-center justify-center">
+      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:px-8 sm:py-14 relative">
+        <div className="w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] max-h-[60vh] rounded-[100px] sm:rounded-[180px] bg-gradient-to-b from-[#195b32] via-[#0f3d20] to-[#0a2c16] border-[10px] sm:border-[16px] border-[#2c180e] shadow-[inset_0_0_80px_rgba(0,0,0,0.8),0_20px_50px_rgba(0,0,0,0.9)] relative flex items-center justify-center">
           {/* Subtle table felt inner pattern */}
           <div className="absolute inset-4 rounded-[80px] sm:rounded-[160px] border border-amber-400/20 pointer-events-none opacity-40" />
 
-          {/* Center: Table Pot, Stake & Info */}
-          <div className="flex flex-col items-center justify-center z-10 text-center">
-            {/* Round Status Badge */}
-            <span className="text-[10px] sm:text-xs font-cinzel tracking-widest uppercase text-amber-300/80 mb-1">
-              {gameState.roundState === 'WAITING'
-                ? 'WAITING TO START'
-                : gameState.roundState === 'SHOWDOWN'
-                ? 'SHOWDOWN'
-                : `ROUND ${gameState.roundNumber}`}
-            </span>
-
-            {/* Central Pot Display */}
-            <div className="bg-black/60 backdrop-blur-md px-4 py-2 rounded-2xl border border-amber-500/40 shadow-xl flex items-center gap-2">
-              <Coins className="w-5 h-5 text-amber-400 animate-pulse" />
-              <div>
-                <span className="text-[10px] text-slate-400 block -mb-0.5">TOTAL POT</span>
-                <span className="text-base sm:text-xl font-black text-amber-400 font-cinzel">
-                  🪙 {gameState.pot.toLocaleString()}
-                </span>
+          {/* Center: Round Summary, Last Action & Host Controls */}
+          <div className="flex flex-col items-center justify-center z-30 text-center max-w-xs sm:max-w-sm px-2">
+            {/* Round Winnings Summary (shown after each round in SHOWDOWN and WAITING) */}
+            {gameState.lastRoundSummary && gameState.roundState !== 'PLAYING' && (
+              <div className="mb-2 bg-slate-950/90 backdrop-blur-md border border-amber-500/50 rounded-2xl px-4 py-2.5 shadow-2xl w-full animate-fade-in">
+                <div className="text-[10px] font-cinzel uppercase tracking-widest text-amber-400 mb-1">
+                  Round {gameState.lastRoundSummary.roundNumber} Result
+                </div>
+                <div className="space-y-1">
+                  {gameState.lastRoundSummary.winners.map((w) => (
+                    <div key={w.id} className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span>{w.avatar}</span>
+                        <span className="font-bold text-white truncate">{w.name}</span>
+                        {w.handName && (
+                          <span className="text-[10px] text-amber-300/90 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                            {w.handName}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="font-extrabold text-emerald-400">
+                          +🪙 {w.wonAmount.toLocaleString()}
+                        </span>
+                        {w.netGain >= 0 && (
+                          <span className="text-[10px] text-slate-400 ml-1">
+                            (Net +{w.netGain.toLocaleString()})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            {/* Current Stake info */}
-            <div className="mt-2 text-[11px] text-slate-300/90 font-medium bg-black/40 px-3 py-0.5 rounded-full border border-white/10">
-              Current Stake: <span className="text-amber-400 font-bold">🪙 {gameState.currentStake}</span>
-            </div>
+            )}
 
             {/* Last Action Broadcast Toast */}
             {gameState.lastAction && (
-              <div className="mt-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[260px] truncate shadow">
+              <div className="bg-slate-900/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[280px] truncate shadow">
                 {gameState.lastAction.message}
               </div>
             )}
 
             {/* Host / Ready Controls if Waiting */}
             {gameState.roundState === 'WAITING' && (
-              <div className="mt-4 flex flex-col items-center gap-2">
+              <div className="mt-3 flex flex-col items-center gap-2">
                 <button
                   onClick={() => handleAction('game:ready')}
                   className={`px-4 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
@@ -324,6 +365,9 @@ export const Table = ({ onLeaveRoom }) => {
                 positionIndex={player.relativeIndex}
                 isSelf={player.id === user.id}
                 reaction={playerReaction}
+                cardsHidden={cardsHidden}
+                roundState={gameState.roundState}
+                onToggleHideCards={() => setCardsHidden((h) => !h)}
               />
             );
           })}
@@ -337,6 +381,8 @@ export const Table = ({ onLeaveRoom }) => {
           selfPlayer={selfPlayer}
           onAction={handleAction}
           disabled={gameState.roundState !== 'PLAYING'}
+          cardsHidden={cardsHidden}
+          onToggleHideCards={() => setCardsHidden((h) => !h)}
         />
       </footer>
 

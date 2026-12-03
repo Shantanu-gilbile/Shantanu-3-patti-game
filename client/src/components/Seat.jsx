@@ -9,7 +9,10 @@ export const Seat = ({
   isDealer,
   positionIndex,
   isSelf,
-  reaction
+  reaction,
+  cardsHidden = false,
+  roundState = 'WAITING',
+  onToggleHideCards
 }) => {
   if (!player) return null;
 
@@ -18,15 +21,18 @@ export const Seat = ({
   const progress = isCurrentTurn ? (turnTimeRemaining / totalTime) * 100 : 0;
   const strokeDashoffset = 100 - progress;
 
-  // Relative seat position on the oval table: 6 distinct positions around circle
+  // Relative seat position anchored around the oval rim so cards never overlap center/top pot
   const positionClasses = [
-    'bottom-2 left-1/2 -translate-x-1/2',       // 0: Bottom Center (Self / Primary)
-    'bottom-16 left-4 sm:left-12',              // 1: Bottom Left
-    'top-16 left-4 sm:left-12',                 // 2: Top Left
-    'top-2 left-1/2 -translate-x-1/2',          // 3: Top Center
-    'top-16 right-4 sm:right-12',               // 4: Top Right
-    'bottom-16 right-4 sm:right-12'             // 5: Bottom Right
+    '-bottom-8 sm:-bottom-10 left-1/2 -translate-x-1/2', // 0: Bottom Center (Self / Primary)
+    'bottom-4 -left-2 sm:left-4',                        // 1: Bottom Left
+    'top-4 -left-2 sm:left-4',                           // 2: Top Left
+    '-top-8 sm:-top-10 left-1/2 -translate-x-1/2',       // 3: Top Center
+    'top-4 -right-2 sm:right-4',                         // 4: Top Right
+    'bottom-4 -right-2 sm:right-4'                       // 5: Bottom Right
   ][positionIndex % 6];
+
+  const isSelfCardsMasked = isSelf && cardsHidden && roundState === 'PLAYING' && player.hasSeenCards;
+  const canClickToToggle = isSelf && player.hasSeenCards && roundState === 'PLAYING' && onToggleHideCards;
 
   return (
     <div className={`absolute ${positionClasses} flex flex-col items-center z-20 transition-all duration-300`}>
@@ -38,27 +44,31 @@ export const Seat = ({
       )}
 
       {/* Cards Display */}
-      <div className="flex -space-x-4 mb-1">
+      <div
+        onClick={canClickToToggle ? onToggleHideCards : undefined}
+        title={canClickToToggle ? (isSelfCardsMasked ? 'Click to show cards' : 'Click to hide cards') : undefined}
+        className={`flex -space-x-5 mb-1 ${canClickToToggle ? 'cursor-pointer' : ''}`}
+      >
         {player.cards && player.cards.length > 0 ? (
           player.cards.map((card, idx) => (
             <Card
               key={idx}
-              card={card}
-              faceDown={card === '?'}
-              size={isSelf ? 'lg' : 'md'}
+              card={isSelfCardsMasked ? '?' : card}
+              faceDown={card === '?' || isSelfCardsMasked}
+              size={isSelf ? 'md' : 'sm'}
               className={player.isWinner ? 'ring-2 ring-amber-400 animate-pulse' : ''}
             />
           ))
         ) : (
           player.cardCount > 0 && [0, 1, 2].map((_, idx) => (
-            <Card key={idx} faceDown={true} size={isSelf ? 'lg' : 'md'} />
+            <Card key={idx} faceDown={true} size={isSelf ? 'md' : 'sm'} />
           ))
         )}
       </div>
 
-      {/* Hand description if available */}
-      {player.handEvaluation && (
-        <span className="text-[11px] font-bold text-amber-300 bg-black/75 px-2 py-0.5 rounded-full border border-amber-500/40 mb-1 shadow">
+      {/* Hand description if available (hidden while player masks cards) */}
+      {player.handEvaluation && !isSelfCardsMasked && (
+        <span className="text-[10px] font-bold text-amber-300 bg-black/80 px-2 py-0.5 rounded-full border border-amber-500/40 mb-1 shadow">
           {player.handEvaluation.typeName}
         </span>
       )}
@@ -110,10 +120,11 @@ export const Seat = ({
             </div>
           )}
 
-          {/* Winner Ribbon */}
+          {/* Winner Ribbon with Exact Amount Won */}
           {player.isWinner && (
-            <div className="absolute -bottom-2 bg-gradient-to-r from-amber-500 to-yellow-400 text-black text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full shadow-lg flex items-center gap-0.5">
-              <Sparkles className="w-2.5 h-2.5" /> Won
+            <div className="absolute -bottom-2.5 whitespace-nowrap bg-gradient-to-r from-amber-500 to-yellow-400 text-black text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full shadow-lg flex items-center gap-0.5">
+              <Sparkles className="w-2.5 h-2.5" />
+              {player.wonAmount > 0 ? `+🪙${player.wonAmount.toLocaleString()}` : 'Won'}
             </div>
           )}
         </div>

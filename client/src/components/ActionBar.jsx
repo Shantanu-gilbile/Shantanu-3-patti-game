@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Eye, ShieldX, Play, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, ShieldX, Play, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
 export const ActionBar = ({
   gameState,
   selfPlayer,
   onAction,
-  disabled
+  disabled,
+  cardsHidden = false,
+  onToggleHideCards
 }) => {
   if (!gameState || !selfPlayer) return null;
 
@@ -91,8 +93,8 @@ export const ActionBar = ({
 
       {/* Main Action Buttons */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        {/* See Cards button */}
-        {isBlind && (
+        {/* See Cards / Hide Cards toggle button */}
+        {isBlind ? (
           <button
             onClick={() => {
               sounds.playCardFlip();
@@ -103,6 +105,22 @@ export const ActionBar = ({
           >
             <Eye className="w-4 h-4" />
             See Cards
+          </button>
+        ) : (
+          <button
+            onClick={() => {
+              sounds.playCardFlip();
+              onToggleHideCards?.();
+            }}
+            disabled={disabled}
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition active:scale-95 disabled:opacity-50 ${
+              cardsHidden
+                ? 'bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border-cyan-500/50'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+            }`}
+          >
+            {cardsHidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+            {cardsHidden ? 'Show Cards' : 'Hide Cards'}
           </button>
         )}
 
