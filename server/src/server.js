@@ -8,11 +8,15 @@ import { fileURLToPath } from 'node:url';
 
 import { RoomManager } from './roomManager.js';
 import { registerSocketHandlers } from './socketHandlers.js';
-
-dotenv.config();
+import { initFirebaseAdmin } from './firebaseAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+dotenv.config();
+// Fallback to client/.env locally so VITE_FIREBASE_PROJECT_ID also configures server auth
+dotenv.config({ path: path.join(__dirname, '../../client/.env') });
+initFirebaseAdmin();
 
 const app = express();
 const server = http.createServer(app);

@@ -45,10 +45,36 @@ export class GameRoom {
     this.nextRoundTimer = null;
     this.disconnectTimers = new Map(); // playerId -> timer
     this.broadcastCallback = null;
+    this.chipsChangeCallback = null;
   }
 
   setBroadcastCallback(fn) {
     this.broadcastCallback = fn;
+  }
+
+  setChipsChangeCallback(fn) {
+    this.chipsChangeCallback = fn;
+  }
+
+  notifyChipsChanged(player) {
+    if (this.chipsChangeCallback && player) {
+      this.chipsChangeCallback(player.id, player.chips);
+    }
+  }
+
+  setPlayerChips(playerId, newChips) {
+    const player = this.getPlayer(playerId);
+    if (!player) return false;
+    player.chips = Math.max(0, Math.floor(Number(newChips) || 0));
+    return true;
+  }
+
+  updatePlayerProfile(playerId, { name, avatar }) {
+    const player = this.getPlayer(playerId);
+    if (!player) return false;
+    if (name) player.name = name;
+    if (avatar) player.avatar = avatar;
+    return true;
   }
 
   emitState(eventName = 'game:state') {
@@ -77,7 +103,8 @@ export class GameRoom {
       id: player.id,
       name: player.name,
       avatar: player.avatar || '🃏',
-      chips: Math.max(player.chips ?? this.config.startingChips, this.config.bootAmount),
+      photoURL: player.photoURL || null,
+      chips: player.chips ?? this.config.startingChips,
       seatIndex,
       isReady: false,
       isConnected: true,
@@ -179,6 +206,7 @@ export class GameRoom {
       p.netGain = 0;
       if (resetChips || p.chips < this.config.bootAmount) {
         p.chips = this.config.startingChips;
+        this.notifyChipsChanged(p);
       }
     });
 
@@ -285,6 +313,7 @@ export class GameRoom {
         p.currentBet = this.config.bootAmount;
         p.totalBetInRound = this.config.bootAmount;
         this.pot += this.config.bootAmount;
+        this.notifyChipsChanged(p);
         // Deal 3 cards
         p.cards = [deck.pop(), deck.pop(), deck.pop()];
       } else {
@@ -397,6 +426,7 @@ export class GameRoom {
     curPlayer.currentBet = amount;
     curPlayer.totalBetInRound += amount;
     this.pot += amount;
+    this.notifyChipsChanged(curPlayer);
 
     // Update currentStake
     this.currentStake = calculateNewStake(amount, isBlind);
@@ -463,6 +493,7 @@ export class GameRoom {
     curPlayer.chips -= requiredCost;
     curPlayer.totalBetInRound += requiredCost;
     this.pot += requiredCost;
+    this.notifyChipsChanged(curPlayer);
 
     this.lastAction = {
       playerId,
@@ -497,6 +528,7 @@ export class GameRoom {
     curPlayer.chips -= cost;
     curPlayer.totalBetInRound += cost;
     this.pot += cost;
+    this.notifyChipsChanged(curPlayer);
 
     this.sideShowRequest = {
       fromPlayerId: curPlayer.id,
@@ -605,6 +637,7 @@ export class GameRoom {
       winner.isWinner = true;
       winner.wonAmount = wonAmount;
       winner.netGain = netGain;
+      this.notifyChipsChanged(winner);
       this.roundState = 'SHOWDOWN';
       this.clearTurnTimer();
 
@@ -660,6 +693,7 @@ export class GameRoom {
         p.isWinner = true;
         p.wonAmount = wonAmount;
         p.netGain = netGain;
+        this.notifyChipsChanged(p);
 
         let handName = null;
         try {
@@ -780,6 +814,7 @@ export class GameRoom {
           id: p.id,
           name: p.name,
           avatar: p.avatar,
+          photoURL: p.photoURL || null,
           chips: p.chips,
           seatIndex: p.seatIndex,
           isReady: p.isReady,

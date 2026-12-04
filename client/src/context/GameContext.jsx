@@ -1,12 +1,15 @@
 import { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
-import { getStoredUser, saveUser } from '../utils/userStorage';
+import { auth, isFirebaseConfigured, onAuthStateChanged, signOutUser } from '../utils/firebase';
 import { sounds } from '../utils/audio';
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
-  const [user, setUser] = useState(() => getStoredUser());
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(isFirebaseConfigured);
+  const [user, setUser] = useState(null);
+
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   const [gameState, setGameState] = useState(null);
@@ -14,6 +17,9 @@ export const SocketProvider = ({ children }) => {
   const [chatMessages, setChatMessages] = useState([]);
   const [reactions, setReactions] = useState([]);
   const [errorMessage, setErrorMessage] = useState(null);
+  const [noticeMessage, setNoticeMessage] = useState(null);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminMessage, setAdminMessage] = useState(null);
   const [muted, setMuted] = useState(false);
 
   const prevTurnRef = useRef(null);
@@ -22,108 +28,184 @@ export const SocketProvider = ({ children }) => {
   const userRef = useRef(user);
   userRef.current = user;
 
-  // Initialize socket connection
+  // Watch Firebase Google Authentication state
   useEffect(() => {
-    // Connect to current origin so WebSocket goes through Vite proxy / same tunnel domain
-    const serverUrl = import.meta.env.VITE_SERVER_URL || window.location.origin;
+    if (!isFirebaseConfigured || !auth) {
+      setAuthLoading(false);
+      return;
+    }
 
-    const s = io(serverUrl, {
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-      autoConnect: true
-    });
-
-    s.on('connect', () => {
-      setConnected(true);
-      s.emit('lobby:get_rooms');
-    });
-
-    s.on('disconnect', () => {
-      setConnected(false);
-    });
-
-    s.on('lobby:room_list', (rooms) => {
-      setPublicRooms(rooms);
-    });
-
-    const handleStateUpdate = (state) => {
-      const currentUser = userRef.current;
-      setGameState(state);
-
-      // Play chip sound when pot grows (from any player's bet or boot)
-      if (state.pot > prevPotRef.current && state.roundState === 'PLAYING') {
-        sounds.playChip();
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      setAuthLoading(false);
+      if (!fbUser) {
+        setUser(null);
+        setGameState(null);
+        setPublicRooms([]);
+        setChatMessages([]);
+        setReactions([]);
+        setAdminUsers([]);
       }
-      prevPotRef.current = state.pot || 0;
+    });
 
-      // Check turn chime
-      if (state.currentTurnPlayerId === currentUser.id && prevTurnRef.current !== currentUser.id) {
-        sounds.playTurnAlert();
-      }
-      prevTurnRef.current = state.currentTurnPlayerId;
+    return () => unsubscribe();
+  }, []);
 
-      // Check win sound
-      if (state.roundState === 'SHOWDOWN' && prevRoundRef.current !== 'SHOWDOWN') {
-        const selfWon = state.players.some(p => p.id === currentUser.id && p.isWinner);
-        if (selfWon) {
-          sounds.playWin();
-        }
-      }
-      prevRoundRef.current = state.roundState;
+  // Initialize authenticated Socket.IO connection whenever Firebase user signs in
+  useEffect(() => {
+    if (!firebaseUser) {
+      return;
+    }
 
-      // Update local chips if player present
-      const self = state.players.find(p => p.id === currentUser.id);
-      if (self) {
-        setUser(u => {
-          const updated = { ...u, chips: self.chips };
-          saveUser(updated);
-          return updated;
+    let activeSocket = null;
+    let cancelled = false;
+
+    const connectSocket = async () => {
+      try {
+        const token = await firebaseUser.getIdToken();
+        if (cancelled) return;
+
+        const serverUrl = import.meta.env.VITE_SERVER_URL || window.location.origin;
+
+        const s = io(serverUrl, {
+          auth: { token },
+          reconnectionAttempts: 10,
+          reconnectionDelay: 1000,
+          autoConnect: true
         });
+        activeSocket = s;
+
+        s.on('connect', () => {
+          setConnected(true);
+          s.emit('lobby:get_rooms');
+        });
+
+        s.on('disconnect', () => {
+          setConnected(false);
+        });
+
+        s.on('connect_error', async (err) => {
+          setConnected(false);
+          if (err.message?.toLowerCase().includes('token') || err.message?.toLowerCase().includes('auth')) {
+            try {
+              const freshToken = await firebaseUser.getIdToken(true);
+              s.auth = { token: freshToken };
+            } catch (e) {
+              // ignore
+            }
+          }
+          setErrorMessage(err.message || 'Connection failed');
+          setTimeout(() => setErrorMessage(null), 5000);
+        });
+
+        s.on('auth:profile', (profile) => {
+          if (profile) {
+            setUser({ ...profile, id: profile.uid });
+          }
+        });
+
+        s.on('lobby:room_list', (rooms) => {
+          setPublicRooms(rooms);
+        });
+
+        const handleStateUpdate = (state) => {
+          const currentUser = userRef.current;
+          setGameState(state);
+
+          if (state.pot > prevPotRef.current && state.roundState === 'PLAYING') {
+            sounds.playChip();
+          }
+          prevPotRef.current = state.pot || 0;
+
+          if (currentUser && state.currentTurnPlayerId === currentUser.id && prevTurnRef.current !== currentUser.id) {
+            sounds.playTurnAlert();
+          }
+          prevTurnRef.current = state.currentTurnPlayerId;
+
+          if (currentUser && state.roundState === 'SHOWDOWN' && prevRoundRef.current !== 'SHOWDOWN') {
+            const selfWon = state.players.some(p => p.id === currentUser.id && p.isWinner);
+            if (selfWon) {
+              sounds.playWin();
+            }
+          }
+          prevRoundRef.current = state.roundState;
+
+          if (currentUser) {
+            const self = state.players.find(p => p.id === currentUser.id);
+            if (self) {
+              setUser((u) => (u ? { ...u, chips: self.chips } : u));
+            }
+          }
+        };
+
+        s.on('game:state', handleStateUpdate);
+        s.on('game:round_ended', handleStateUpdate);
+        s.on('game:round_started', handleStateUpdate);
+        s.on('room:player_left', handleStateUpdate);
+
+        s.on('chat:message', (msg) => {
+          setChatMessages(prev => [...prev.slice(-40), msg]);
+        });
+
+        s.on('chat:reaction', (reaction) => {
+          setReactions(prev => [...prev, reaction]);
+          setTimeout(() => {
+            setReactions(prev => prev.filter(r => r.timestamp !== reaction.timestamp));
+          }, 3000);
+        });
+
+        s.on('game:error', (err) => {
+          setErrorMessage(err.message);
+          setTimeout(() => setErrorMessage(null), 4000);
+        });
+
+        s.on('admin:users_list', (list) => {
+          setAdminUsers(list || []);
+        });
+
+        s.on('admin:action_success', (data) => {
+          setAdminMessage(data.message);
+          setTimeout(() => setAdminMessage(null), 3500);
+        });
+
+        s.on('admin:coins_received', (data) => {
+          sounds.playWin();
+          setNoticeMessage(data.message);
+          setTimeout(() => setNoticeMessage(null), 5000);
+        });
+
+        s.on('room:kicked', (data) => {
+          alert(data.message || 'You were kicked from the room.');
+          setGameState(null);
+          setChatMessages([]);
+          setReactions([]);
+          s.emit('lobby:get_rooms');
+        });
+
+        s.on('room:left', () => {
+          setGameState(null);
+          setChatMessages([]);
+          setReactions([]);
+          s.emit('lobby:get_rooms');
+        });
+
+        setSocket(s);
+      } catch (err) {
+        setErrorMessage(err.message || 'Failed to authenticate session');
       }
     };
 
-    s.on('game:state', handleStateUpdate);
-    s.on('game:round_ended', handleStateUpdate);
-    s.on('game:round_started', handleStateUpdate);
-    s.on('room:player_left', handleStateUpdate);
-
-    s.on('chat:message', (msg) => {
-      setChatMessages(prev => [...prev.slice(-40), msg]);
-    });
-
-    s.on('chat:reaction', (reaction) => {
-      setReactions(prev => [...prev, reaction]);
-      setTimeout(() => {
-        setReactions(prev => prev.filter(r => r.timestamp !== reaction.timestamp));
-      }, 3000);
-    });
-
-    s.on('game:error', (err) => {
-      setErrorMessage(err.message);
-      setTimeout(() => setErrorMessage(null), 4000);
-    });
-
-    s.on('room:kicked', (data) => {
-      alert(data.message || 'You were kicked from the room.');
-      setGameState(null);
-      setChatMessages([]);
-      setReactions([]);
-      s.emit('lobby:get_rooms');
-    });
-
-    s.on('room:left', () => {
-      setGameState(null);
-      setChatMessages([]);
-      setReactions([]);
-      s.emit('lobby:get_rooms');
-    });
-
-    setSocket(s);
+    connectSocket();
 
     return () => {
-      s.disconnect();
+      cancelled = true;
+      if (activeSocket) {
+        activeSocket.disconnect();
+      }
+      setSocket(null);
+      setConnected(false);
     };
-  }, []);
+  }, [firebaseUser]);
 
   const toggleSound = () => {
     const isMuted = sounds.toggleMute();
@@ -131,28 +213,20 @@ export const SocketProvider = ({ children }) => {
   };
 
   const updateProfile = (name, avatar) => {
-    const updated = { ...user, name, avatar };
-    setUser(updated);
-    saveUser(updated);
+    if (socket && userRef.current) {
+      socket.emit('user:update_profile', { name, avatar });
+    }
   };
 
   const claimDailyTopup = () => {
-    const today = new Date().toDateString();
-    if (user.lastTopupDate !== today || user.chips < 2000) {
-      const updated = {
-        ...user,
-        chips: user.chips + 5000,
-        lastTopupDate: today
-      };
-      setUser(updated);
-      saveUser(updated);
-      sounds.playWin();
+    if (socket && userRef.current) {
+      socket.emit('user:claim_topup');
     }
   };
 
   const leaveRoom = () => {
     if (socket && userRef.current) {
-      socket.emit('room:leave', { playerId: userRef.current.id });
+      socket.emit('room:leave');
       socket.emit('lobby:get_rooms');
     }
     setGameState(null);
@@ -160,8 +234,15 @@ export const SocketProvider = ({ children }) => {
     setReactions([]);
   };
 
+  const signOut = async () => {
+    leaveRoom();
+    await signOutUser();
+  };
+
   return (
     <SocketContext.Provider value={{
+      firebaseUser,
+      authLoading,
       socket,
       connected,
       user,
@@ -169,11 +250,15 @@ export const SocketProvider = ({ children }) => {
       updateProfile,
       claimDailyTopup,
       leaveRoom,
+      signOut,
       gameState,
       publicRooms,
       chatMessages,
       reactions,
       errorMessage,
+      noticeMessage,
+      adminUsers,
+      adminMessage,
       muted,
       toggleSound
     }}>

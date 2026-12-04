@@ -2,5 +2,6 @@ node_modules/
 .env
 .env.local
 dist/
+server/data/
 .DS_Store
 *.log

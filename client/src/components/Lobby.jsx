@@ -1,22 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import { AVATARS } from '../utils/userStorage';
-import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle } from 'lucide-react';
+import { AdminCoinsModal } from './AdminCoinsModal';
+import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins } from 'lucide-react';
 
 export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
-  const { user, updateProfile, claimDailyTopup, publicRooms, socket, muted, toggleSound, errorMessage } = useGame();
+  const {
+    user,
+    updateProfile,
+    claimDailyTopup,
+    signOut,
+    publicRooms,
+    socket,
+    muted,
+    toggleSound,
+    errorMessage,
+    noticeMessage
+  } = useGame();
 
   const [name, setName] = useState(user.name);
   const [selectedAvatar, setSelectedAvatar] = useState(user.avatar);
   const [profileStatus, setProfileStatus] = useState(null); // { type: 'success' | 'error', text: string }
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
 
   // New room settings
   const [tableName, setTableName] = useState(`${user.name}'s Table`);
   const [isPrivate, setIsPrivate] = useState(false);
   const [bootAmount, setBootAmount] = useState(100);
   const [potLimit, setPotLimit] = useState(50000);
+
+  useEffect(() => {
+    setName(user.name);
+    setSelectedAvatar(user.avatar);
+  }, [user.name, user.avatar]);
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
@@ -47,17 +65,42 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-felt-board to-slate-950 p-4 sm:p-8 flex flex-col items-center">
-      {/* Top Banner Disclaimer */}
-      <div className="w-full max-w-4xl bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 mb-6 text-center text-xs text-amber-300 font-medium flex items-center justify-between">
-        <span>🎮 FOR ENTERTAINMENT ONLY — No real money or real gambling involved. Virtual chips only.</span>
-        <button
-          onClick={toggleSound}
-          className="p-1 rounded hover:bg-amber-500/20 text-amber-300 ml-2"
-          title={muted ? 'Unmute' : 'Mute'}
-        >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
+      {/* Top Banner Disclaimer + User Controls */}
+      <div className="w-full max-w-4xl bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 mb-6 text-center text-xs text-amber-300 font-medium flex flex-wrap items-center justify-between gap-2">
+        <span>🎮 FOR ENTERTAINMENT ONLY — Virtual chips only.</span>
+        <div className="flex items-center gap-2">
+          {user.isAdmin && (
+            <button
+              onClick={() => setShowAdminModal(true)}
+              className="flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs transition active:scale-95 shadow"
+            >
+              <Shield className="w-3.5 h-3.5" /> Manage Coins
+            </button>
+          )}
+          <button
+            onClick={toggleSound}
+            className="p-1.5 rounded-lg hover:bg-amber-500/20 text-amber-300"
+            title={muted ? 'Unmute' : 'Mute'}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+          <button
+            onClick={signOut}
+            className="flex items-center gap-1 text-xs bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-lg border border-slate-700 transition"
+            title="Sign Out"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign Out
+          </button>
+        </div>
       </div>
+
+      {/* Notice Toast (e.g. Admin added coins) */}
+      {noticeMessage && (
+        <div className="w-full max-w-4xl mb-4 bg-emerald-900/80 border border-emerald-500/60 text-emerald-100 text-xs px-4 py-2.5 rounded-xl text-center shadow-lg flex items-center justify-center gap-2">
+          <Coins className="w-4 h-4 text-amber-300" />
+          <span>{noticeMessage}</span>
+        </div>
+      )}
 
       {/* Lobby Error Toast (e.g. invalid room code) */}
       {errorMessage && (
@@ -83,8 +126,26 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
 
             {/* Profile Avatar & Name */}
             <div className="flex flex-col items-center mb-6">
-              <div className="w-20 h-20 rounded-full bg-slate-800 border-2 border-amber-400 flex items-center justify-center text-4xl shadow-lg mb-3">
+              <div className="w-20 h-20 rounded-full bg-slate-800 border-2 border-amber-400 flex items-center justify-center text-4xl shadow-lg mb-2">
                 {selectedAvatar}
+              </div>
+              {user.isAdmin && (
+                <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold mb-1">
+                  ADMIN ACCOUNT
+                </span>
+              )}
+              <div className="flex items-center gap-1.5 mb-1 max-w-full">
+                {user.photoURL && (
+                  <img
+                    src={user.photoURL}
+                    alt={user.name}
+                    className="w-4 h-4 rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                <span className="text-[11px] text-slate-400 truncate">
+                  {user.email}
+                </span>
               </div>
               <div className="flex items-center gap-1.5 text-xl font-bold text-amber-400">
                 <span>🪙</span>
@@ -323,6 +384,14 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Admin Coin Manager Modal */}
+      {user.isAdmin && (
+        <AdminCoinsModal
+          isOpen={showAdminModal}
+          onClose={() => setShowAdminModal(false)}
+        />
       )}
     </div>
   );

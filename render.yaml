@@ -10,3 +10,7 @@ services:
         value: production
       - key: PORT
         value: 10000
+      - key: FIREBASE_PROJECT_ID
+        value: shantanu-3-patti
+      - key: ADMIN_EMAIL
+        value: shantanu.gilbile2003@gmail.com

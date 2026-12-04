@@ -1,5 +1,6 @@
 import { GameRoom } from './gameRoom.js';
 import { roomStore } from './store.js';
+import { userStore } from './userStore.js';
 
 /**
  * Generates a random 6-character room code (e.g. "TP8X2A")
@@ -29,6 +30,13 @@ export class RoomManager {
     const room = new GameRoom(roomId, name, isPrivate, config);
     room.setBroadcastCallback((rId, eventName, state) => {
       this.broadcastRoom(rId, eventName);
+    });
+    room.setChipsChangeCallback((playerId, newChips) => {
+      userStore.setChips(playerId, newChips).then((updated) => {
+        if (updated) {
+          this.io.to(`user:${playerId}`).emit('auth:profile', updated);
+        }
+      }).catch(() => {});
     });
 
     this.rooms.set(roomId, room);
@@ -115,5 +123,29 @@ export class RoomManager {
         this.io.to(player.socketId).emit(eventName, personalState);
       }
     }
+  }
+
+  syncUserChipsInRooms(uid, newChips) {
+    const roomId = this.playerToRoom.get(uid);
+    if (!roomId) return;
+    const room = this.getRoom(roomId);
+    if (!room) return;
+    if (room.setPlayerChips(uid, newChips)) {
+      this.broadcastRoom(room.id, 'game:state');
+    }
+  }
+
+  syncUserProfileInRooms(uid, { name, avatar }) {
+    const roomId = this.playerToRoom.get(uid);
+    if (!roomId) return;
+    const room = this.getRoom(roomId);
+    if (!room) return;
+    if (room.updatePlayerProfile(uid, { name, avatar })) {
+      this.broadcastRoom(room.id, 'game:state');
+    }
+  }
+
+  getUserRoomId(uid) {
+    return this.playerToRoom.get(uid) || null;
   }
 }

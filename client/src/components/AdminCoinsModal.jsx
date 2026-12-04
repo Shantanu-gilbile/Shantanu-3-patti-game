@@ -1,0 +1,199 @@
+import React, { useEffect, useState } from 'react';
+import { useGame } from '../context/GameContext';
+import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield } from 'lucide-react';
+
+export const AdminCoinsModal = ({ isOpen, onClose }) => {
+  const { socket, adminUsers, adminMessage } = useGame();
+  const [search, setSearch] = useState('');
+  const [customAmounts, setCustomAmounts] = useState({});
+
+  useEffect(() => {
+    if (isOpen && socket) {
+      socket.emit('admin:get_users');
+    }
+  }, [isOpen, socket]);
+
+  if (!isOpen) return null;
+
+  const filtered = adminUsers.filter((u) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.name?.toLowerCase().includes(q) ||
+      u.email?.toLowerCase().includes(q)
+    );
+  });
+
+  const handleUpdateCoins = (targetUid, amount, mode = 'add') => {
+    const num = Number(amount);
+    if (!socket || Number.isNaN(num) || num < 0) return;
+    socket.emit('admin:update_coins', { targetUid, amount: num, mode });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+      <div className="bg-slate-900 border border-amber-500/40 rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+          <div className="flex items-center gap-2">
+            <Shield className="w-5 h-5 text-amber-400" />
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-amber-400 font-cinzel">
+                Admin Coin Manager
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Add or adjust coins for any player account (updates live if seated)
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => socket?.emit('admin:get_users')}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+              title="Refresh Users"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Confirmation Banner */}
+        {adminMessage && (
+          <div className="mb-3 bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-xs px-3 py-2 rounded-xl flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{adminMessage}</span>
+          </div>
+        )}
+
+        {/* Search Input */}
+        <div className="relative mb-3">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by player name or Gmail..."
+            className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+          />
+        </div>
+
+        {/* Users List */}
+        <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+          {filtered.length === 0 ? (
+            <div className="text-center py-10 text-xs text-slate-500">
+              No matching player accounts found.
+            </div>
+          ) : (
+            filtered.map((u) => {
+              const customVal = customAmounts[u.uid] ?? '';
+              return (
+                <div
+                  key={u.uid}
+                  className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {u.photoURL ? (
+                      <img
+                        src={u.photoURL}
+                        alt={u.name}
+                        className="w-10 h-10 rounded-full border border-amber-400/60 object-cover shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-600 flex items-center justify-center text-xl shrink-0">
+                        {u.avatar}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-xs sm:text-sm text-white truncate">
+                          {u.name}
+                        </span>
+                        {u.isAdmin && (
+                          <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 rounded-full font-bold">
+                            ADMIN
+                          </span>
+                        )}
+                        {u.isOnline && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-400" title="Online" />
+                        )}
+                        {u.inRoomId && (
+                          <span className="text-[9px] bg-slate-700 text-slate-300 px-1.5 rounded font-mono">
+                            Room {u.inRoomId}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">{u.email}</div>
+                      <div className="text-xs font-bold text-amber-400 mt-0.5 flex items-center gap-1">
+                        <Coins className="w-3.5 h-3.5" />
+                        <span>{u.chips.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick Add + Custom Amount Controls */}
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {[1000, 5000, 10000].map((amt) => (
+                      <button
+                        key={amt}
+                        onClick={() => handleUpdateCoins(u.uid, amt, 'add')}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold transition active:scale-95"
+                      >
+                        +{amt / 1000}k
+                      </button>
+                    ))}
+
+                    <div className="flex items-center gap-1 ml-1">
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Amount"
+                        value={customVal}
+                        onChange={(e) =>
+                          setCustomAmounts((prev) => ({ ...prev, [u.uid]: e.target.value }))
+                        }
+                        className="w-20 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-[11px] text-white focus:outline-none focus:border-amber-400"
+                      />
+                      <button
+                        onClick={() => {
+                          if (customVal !== '') {
+                            handleUpdateCoins(u.uid, customVal, 'add');
+                            setCustomAmounts((prev) => ({ ...prev, [u.uid]: '' }));
+                          }
+                        }}
+                        disabled={customVal === ''}
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center gap-0.5 disabled:opacity-40 transition active:scale-95"
+                        title="Add custom amount"
+                      >
+                        <Plus className="w-3 h-3" /> Add
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (customVal !== '') {
+                            handleUpdateCoins(u.uid, customVal, 'set');
+                            setCustomAmounts((prev) => ({ ...prev, [u.uid]: '' }));
+                          }
+                        }}
+                        disabled={customVal === ''}
+                        className="px-2 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold disabled:opacity-40 transition active:scale-95"
+                        title="Set exact balance"
+                      >
+                        Set
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

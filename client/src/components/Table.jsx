@@ -6,6 +6,7 @@ import { ActionBar } from './ActionBar';
 import { ChatBox } from './ChatBox';
 import { HandRankingsPanel } from './HandRankingsPanel';
 import { HowToPlayModal } from './HowToPlayModal';
+import { AdminCoinsModal } from './AdminCoinsModal';
 import { getSeatLayout } from '../utils/seatLayout';
 import confetti from 'canvas-confetti';
 import {
@@ -19,7 +20,8 @@ import {
   HelpCircle,
   Coins,
   RotateCcw,
-  BookOpen
+  BookOpen,
+  Shield
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
@@ -31,6 +33,7 @@ export const Table = ({ onLeaveRoom }) => {
     chatMessages,
     reactions,
     errorMessage,
+    noticeMessage,
     muted,
     toggleSound
   } = useGame();
@@ -40,6 +43,7 @@ export const Table = ({ onLeaveRoom }) => {
   const [showHandRanksModal, setShowHandRanksModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showRestartModal, setShowRestartModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const [localTurnTime, setLocalTurnTime] = useState(30);
   const [cardsHidden, setCardsHidden] = useState(false);
   const [isDealing, setIsDealing] = useState(false);
@@ -336,6 +340,18 @@ export const Table = ({ onLeaveRoom }) => {
 
         {/* Header Right Controls */}
         <div className="flex items-center gap-2">
+          {/* Admin Manage Coins Button */}
+          {user.isAdmin && (
+            <button
+              onClick={() => setShowAdminModal(true)}
+              className="flex items-center gap-1 text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-2 rounded-xl transition active:scale-95 shadow"
+              title="Manage Player Coins"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Coins</span>
+            </button>
+          )}
+
           {/* Host Restart Button */}
           {isHost && (
             <button
@@ -392,6 +408,14 @@ export const Table = ({ onLeaveRoom }) => {
       {errorMessage && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 bg-rose-900/90 text-rose-100 border border-rose-500 text-xs px-4 py-2 rounded-xl shadow-2xl z-50 animate-bounce">
           {errorMessage}
+        </div>
+      )}
+
+      {/* Admin Coins Received Toast */}
+      {noticeMessage && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 bg-emerald-900/95 text-emerald-100 border border-emerald-400 text-xs px-4 py-2 rounded-xl shadow-2xl z-50 animate-fade-in flex items-center gap-2">
+          <Coins className="w-4 h-4 text-amber-300" />
+          <span>{noticeMessage}</span>
         </div>
       )}
 
@@ -720,6 +744,14 @@ export const Table = ({ onLeaveRoom }) => {
 
       {/* Beginner Guide Modal (Know More) */}
       <HowToPlayModal isOpen={showGuideModal} onClose={() => setShowGuideModal(false)} />
+
+      {/* Admin Coin Manager Modal */}
+      {user.isAdmin && (
+        <AdminCoinsModal
+          isOpen={showAdminModal}
+          onClose={() => setShowAdminModal(false)}
+        />
+      )}
 
       {/* Hand Rankings Rules Modal (with visual card chart) */}
       {showHandRanksModal && (

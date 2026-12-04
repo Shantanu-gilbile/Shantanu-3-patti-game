@@ -1,0 +1,200 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_CONFIG } from '../../shared/bettingRules.js';
+import { getFirestoreDb, hasFirestore, isAdminEmail } from './firebaseAuth.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.join(__dirname, '../data');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+
+const AVATARS = ['🦁', '🐯', '🦊', '🐺', '🦅', '👑', '🃏', '🥷', '🚀', '💎'];
+
+export class UserStore {
+  constructor() {
+    this.cache = new Map();
+    this.loaded = false;
+  }
+
+  ensureLocalLoaded() {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      if (fs.existsSync(USERS_FILE)) {
+        const raw = fs.readFileSync(USERS_FILE, 'utf8');
+        const parsed = JSON.parse(raw || '{}');
+        Object.entries(parsed).forEach(([uid, userData]) => {
+          this.cache.set(uid, userData);
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load local user store:', err.message);
+    }
+  }
+
+  saveLocal() {
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      const obj = Object.fromEntries(this.cache.entries());
+      fs.writeFileSync(USERS_FILE, JSON.stringify(obj, null, 2), 'utf8');
+    } catch (err) {
+      console.error('Failed to save local user store:', err.message);
+    }
+  }
+
+  async persistUser(user) {
+    this.cache.set(user.uid, user);
+    if (hasFirestore()) {
+      const db = getFirestoreDb();
+      await db.collection('users').doc(user.uid).set(user, { merge: true });
+    } else {
+      this.ensureLocalLoaded();
+      this.saveLocal();
+    }
+    return user;
+  }
+
+  async getUser(uid) {
+    if (!uid) return null;
+    if (this.cache.has(uid)) {
+      return this.cache.get(uid);
+    }
+
+    if (hasFirestore()) {
+      const db = getFirestoreDb();
+      const snap = await db.collection('users').doc(uid).get();
+      if (snap.exists) {
+        const data = snap.data();
+        this.cache.set(uid, data);
+        return data;
+      }
+      return null;
+    }
+
+    this.ensureLocalLoaded();
+    return this.cache.get(uid) || null;
+  }
+
+  async getOrCreateUser({ uid, email, name, photoURL }) {
+    const existing = await this.getUser(uid);
+    const now = Date.now();
+
+    if (existing) {
+      const updated = {
+        ...existing,
+        email: email || existing.email,
+        photoURL: photoURL || existing.photoURL || null,
+        isAdmin: isAdminEmail(email || existing.email),
+        lastSeenAt: now
+      };
+      return this.persistUser(updated);
+    }
+
+    const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+    const newUser = {
+      uid,
+      email: email || '',
+      name: (name || (email ? email.split('@')[0] : 'Player')).slice(0, 20),
+      avatar,
+      photoURL: photoURL || null,
+      chips: DEFAULT_CONFIG.startingChips, // 10,000 coins default
+      isAdmin: isAdminEmail(email),
+      lastTopupDate: null,
+      createdAt: now,
+      lastSeenAt: now
+    };
+
+    return this.persistUser(newUser);
+  }
+
+  async updateProfile(uid, { name, avatar }) {
+    const user = await this.getUser(uid);
+    if (!user) return null;
+
+    const cleanName = typeof name === 'string' && name.trim().length >= 2
+      ? name.trim().slice(0, 20)
+      : user.name;
+
+    const updated = {
+      ...user,
+      name: cleanName,
+      avatar: avatar || user.avatar,
+      updatedAt: Date.now()
+    };
+
+    return this.persistUser(updated);
+  }
+
+  async setChips(uid, newChips) {
+    const user = await this.getUser(uid);
+    if (!user) return null;
+
+    const clamped = Math.max(0, Math.floor(Number(newChips) || 0));
+    const updated = {
+      ...user,
+      chips: clamped,
+      updatedAt: Date.now()
+    };
+
+    return this.persistUser(updated);
+  }
+
+  async adjustChips(uid, amount, mode = 'add') {
+    const user = await this.getUser(uid);
+    if (!user) return null;
+
+    const numeric = Math.floor(Number(amount) || 0);
+    const targetChips = mode === 'set'
+      ? Math.max(0, numeric)
+      : Math.max(0, (user.chips || 0) + numeric);
+
+    return this.setChips(uid, targetChips);
+  }
+
+  async claimDailyTopup(uid) {
+    const user = await this.getUser(uid);
+    if (!user) return { success: false, reason: 'User not found' };
+
+    const today = new Date().toDateString();
+    if (user.lastTopupDate === today && user.chips >= 2000) {
+      return { success: false, reason: 'Daily top-up already claimed today.' };
+    }
+    if (user.chips >= 2000) {
+      return { success: false, reason: 'Top-up is available when chips are below 2,000.' };
+    }
+
+    const updated = {
+      ...user,
+      chips: user.chips + DEFAULT_CONFIG.dailyTopupChips,
+      lastTopupDate: today,
+      updatedAt: Date.now()
+    };
+    await this.persistUser(updated);
+    return { success: true, user: updated };
+  }
+
+  async listAllUsers() {
+    if (hasFirestore()) {
+      const db = getFirestoreDb();
+      const snap = await db.collection('users').get();
+      const list = [];
+      snap.forEach((doc) => {
+        const data = doc.data();
+        this.cache.set(data.uid, data);
+        list.push(data);
+      });
+      return list.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+    }
+
+    this.ensureLocalLoaded();
+    return Array.from(this.cache.values()).sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+  }
+}
+
+export const userStore = new UserStore();
