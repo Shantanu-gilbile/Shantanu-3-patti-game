@@ -319,50 +319,53 @@ export const Table = ({ onLeaveRoom }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-between overflow-hidden relative select-none">
+    <div className="min-h-[100dvh] bg-slate-950 flex flex-col justify-between overflow-x-hidden relative select-none">
       {/* Top Header Bar */}
-      <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-2.5 flex items-center justify-between z-30 shadow-md">
-        <div className="flex items-center gap-3">
+      <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 z-30 shadow-md">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={onLeaveRoom}
-            className="flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300 bg-rose-950/40 hover:bg-rose-950/80 px-2.5 py-1.5 rounded-xl border border-rose-900/50 transition active:scale-95"
+            className="flex items-center gap-1 text-[11px] sm:text-xs text-rose-400 hover:text-rose-300 bg-rose-950/40 hover:bg-rose-950/80 px-2 py-1.5 sm:px-2.5 rounded-xl border border-rose-900/50 transition active:scale-95 shrink-0"
           >
-            <LogOut className="w-3.5 h-3.5" /> Leave
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline sm:inline">Leave</span>
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-white">{gameState.roomName}</span>
-              <span className="text-[10px] bg-slate-800 text-amber-300 font-mono px-2 py-0.5 rounded-full border border-slate-700">
-                Code: {gameState.roomId}
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="font-bold text-xs sm:text-sm text-white truncate max-w-[100px] sm:max-w-[200px]">
+                {gameState.roomName}
+              </span>
+              <span className="text-[10px] bg-slate-800 text-amber-300 font-mono px-1.5 sm:px-2 py-0.5 rounded-full border border-slate-700 shrink-0">
+                {gameState.roomId}
               </span>
             </div>
-            <span className="text-[10px] text-slate-400">
-              Boot: 🪙{gameState.config.bootAmount} • Pot Limit: 🪙{gameState.config.potLimit.toLocaleString()}
+            <span className="text-[10px] text-slate-400 block truncate">
+              Boot: 🪙{gameState.config.bootAmount} • Max: 🪙{gameState.config.potLimit.toLocaleString()}
             </span>
           </div>
         </div>
 
         {/* Header Right Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {/* Player-to-Player Coin Loan Request */}
           <button
             onClick={() => setShowLoanModal(true)}
-            className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-2 rounded-xl border border-emerald-500/30 transition active:scale-95"
+            className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 p-1.5 sm:px-2.5 sm:py-2 rounded-xl border border-emerald-500/30 transition active:scale-95"
             title="Request Coin Loan from Player"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Loan</span>
+            <span className="hidden md:inline">Loan</span>
           </button>
 
           {/* Admin Manage Coins Button */}
           {user.isAdmin && (
             <button
               onClick={() => setShowAdminModal(true)}
-              className="flex items-center gap-1 text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-2 rounded-xl transition active:scale-95 shadow"
+              className="flex items-center gap-1 text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold p-1.5 sm:px-2.5 sm:py-2 rounded-xl transition active:scale-95 shadow"
               title="Manage Player Coins"
             >
               <Shield className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Coins</span>
+              <span className="hidden md:inline">Coins</span>
             </button>
           )}
 
@@ -370,18 +373,18 @@ export const Table = ({ onLeaveRoom }) => {
           {isHost && (
             <button
               onClick={() => setShowRestartModal(true)}
-              className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-amber-400 px-2.5 py-2 rounded-xl border border-amber-500/30 transition active:scale-95"
+              className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-amber-400 p-1.5 sm:px-2.5 sm:py-2 rounded-xl border border-amber-500/30 transition active:scale-95"
               title="Restart Game"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Restart</span>
+              <span className="hidden md:inline">Restart</span>
             </button>
           )}
 
           {/* Rules / Hand rankings guide button */}
           <button
             onClick={() => setShowHandRanksModal(true)}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+            className="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
             title="Hand Rankings"
           >
             <HelpCircle className="w-4 h-4" />
@@ -390,17 +393,17 @@ export const Table = ({ onLeaveRoom }) => {
           {/* Share Room Button */}
           <button
             onClick={handleShareLink}
-            className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-2 rounded-xl border border-slate-700 transition active:scale-95"
+            className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 p-1.5 sm:px-2.5 sm:py-2 rounded-xl border border-slate-700 transition active:scale-95"
             title="Copy Invite Link"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{copiedLink ? 'Copied!' : 'Share'}</span>
+            <span className="hidden md:inline">{copiedLink ? 'Copied!' : 'Share'}</span>
           </button>
 
           {/* Sound Toggle */}
           <button
             onClick={toggleSound}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+            className="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -408,7 +411,7 @@ export const Table = ({ onLeaveRoom }) => {
           {/* Chat Toggle */}
           <button
             onClick={() => setIsChatOpen(!isChatOpen)}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 relative transition"
+            className="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 relative transition"
           >
             <MessageSquare className="w-4 h-4" />
             {chatMessages.length > 0 && (
@@ -460,49 +463,49 @@ export const Table = ({ onLeaveRoom }) => {
       )}
 
       {/* Top Pot & Round HUD (Always visible on top, never covered by cards) */}
-      <div className="bg-slate-900/75 backdrop-blur-md border-b border-amber-500/20 px-4 py-2 flex flex-wrap items-center justify-center gap-3 sm:gap-6 z-30 shadow-lg">
-        <div className="flex items-center gap-2 bg-black/60 px-3.5 py-1 rounded-full border border-amber-500/40">
-          <Coins className="w-4 h-4 text-amber-400 animate-pulse" />
-          <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pot Size:</span>
-          <span className="text-sm sm:text-base font-black text-amber-400 font-cinzel">
+      <div className="bg-slate-900/75 backdrop-blur-md border-b border-amber-500/20 px-2.5 py-1.5 sm:px-4 sm:py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-5 z-30 shadow-lg">
+        <div className="flex items-center gap-1.5 bg-black/60 px-2.5 sm:px-3.5 py-1 rounded-full border border-amber-500/40">
+          <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 animate-pulse" />
+          <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pot:</span>
+          <span className="text-xs sm:text-base font-black text-amber-400 font-cinzel">
             🪙 {gameState.pot.toLocaleString()}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-black/40 px-3 py-1 rounded-full border border-white/10 text-xs">
+        <div className="flex items-center gap-1 bg-black/40 px-2.5 py-1 rounded-full border border-white/10 text-[11px] sm:text-xs">
           <span className="text-slate-400">Stake:</span>
           <span className="text-amber-300 font-bold">🪙 {gameState.currentStake.toLocaleString()}</span>
         </div>
 
-        <span className="text-[11px] font-cinzel tracking-widest uppercase text-amber-300/90 bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">
+        <span className="text-[10px] sm:text-[11px] font-cinzel tracking-wider uppercase text-amber-300/90 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
           {gameState.roundState === 'WAITING'
-            ? 'WAITING TO START'
+            ? 'WAITING'
             : gameState.roundState === 'SHOWDOWN'
-            ? `ROUND ${gameState.roundNumber} • SHOWDOWN`
+            ? `R${gameState.roundNumber} • SHOWDOWN`
             : `ROUND ${gameState.roundNumber}`}
         </span>
 
         {gameState.isPracticeMode && (
-          <span className="text-[10px] font-bold uppercase tracking-wide bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-full">
-            🤖 Practice Mode (Real coins unchanged)
+          <span className="text-[10px] font-bold uppercase tracking-wide bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">
+            🤖 Practice
           </span>
         )}
 
         {gameState.lastAction && !isDealing && (
-          <div className="bg-slate-950/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[280px] truncate shadow">
+          <div className="bg-slate-950/90 border border-slate-700/80 px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] text-slate-200 max-w-[240px] sm:max-w-[280px] truncate shadow">
             {gameState.lastAction.message}
           </div>
         )}
       </div>
 
       {/* Middle Game Area (Upper-Left Know More + Far-Left Rules Chart + Oval Poker Table) */}
-      <main className="flex-1 flex items-center justify-center px-4 py-12 sm:px-8 sm:py-16 lg:pl-64 xl:pl-72 relative">
+      <main className="flex-1 flex items-center justify-center px-3 py-10 sm:px-8 sm:py-16 lg:pl-64 xl:pl-72 relative">
         {/* Left Upper Corner "Know More" Beginner Guide Button */}
         <button
           onClick={() => setShowGuideModal(true)}
-          className="absolute top-2.5 left-3 sm:left-4 z-30 flex items-center gap-1.5 text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-3 py-1.5 rounded-full shadow-lg transition active:scale-95"
+          className="absolute top-1.5 left-2 sm:top-2.5 sm:left-4 z-30 flex items-center gap-1 text-[11px] sm:text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full shadow-lg transition active:scale-95"
         >
-          <BookOpen className="w-3.5 h-3.5" />
+          <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
           <span>Know More</span>
         </button>
 
@@ -515,7 +518,7 @@ export const Table = ({ onLeaveRoom }) => {
           />
         </aside>
 
-        <div className="w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] max-h-[60vh] rounded-[100px] sm:rounded-[180px] bg-gradient-to-b from-[#195b32] via-[#0f3d20] to-[#0a2c16] border-[10px] sm:border-[16px] border-[#2c180e] shadow-[inset_0_0_80px_rgba(0,0,0,0.8),0_20px_50px_rgba(0,0,0,0.9)] relative flex items-center justify-center">
+        <div className="w-full max-w-4xl aspect-[4/5] min-h-[320px] max-h-[54dvh] sm:aspect-[16/9] sm:min-h-0 sm:max-h-[60vh] rounded-[90px] sm:rounded-[180px] bg-gradient-to-b from-[#195b32] via-[#0f3d20] to-[#0a2c16] border-[8px] sm:border-[16px] border-[#2c180e] shadow-[inset_0_0_80px_rgba(0,0,0,0.8),0_20px_50px_rgba(0,0,0,0.9)] relative flex items-center justify-center">
           {/* Subtle table felt inner pattern & casino markings */}
           <div className="absolute inset-4 rounded-[80px] sm:rounded-[160px] border border-amber-400/20 pointer-events-none opacity-40" />
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none opacity-15">

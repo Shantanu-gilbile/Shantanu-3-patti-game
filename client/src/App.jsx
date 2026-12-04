@@ -89,7 +89,7 @@ function App() {
   }
 
   return (
-    <div className="w-full min-h-screen bg-slate-950 font-sans selection:bg-amber-500 selection:text-black">
+    <div className="w-full min-h-[100dvh] bg-slate-950 font-sans selection:bg-amber-500 selection:text-black">
       {gameState ? (
         <Table onLeaveRoom={handleLeaveRoom} />
       ) : (

@@ -71,8 +71,8 @@ export const Seat = ({
       <div
         onClick={canClickToToggle ? onToggleHideCards : undefined}
         title={canClickToToggle ? (isSelfCardsMasked ? 'Click to show cards' : 'Click to hide cards') : undefined}
-        className={`flex mb-1.5 min-h-[64px] sm:min-h-[82px] items-end transition-all duration-300 ${
-          shouldSpreadCards ? 'gap-1.5 z-30' : '-space-x-3 sm:-space-x-3.5'
+        className={`flex mb-1 sm:mb-1.5 min-h-[54px] sm:min-h-[82px] items-end transition-all duration-300 ${
+          shouldSpreadCards ? 'gap-1 sm:gap-1.5 z-30' : '-space-x-3 sm:-space-x-3.5'
         } ${canClickToToggle ? 'cursor-pointer' : ''}`}
       >
         {player.cards && player.cards.length > 0 ? (
@@ -104,23 +104,23 @@ export const Seat = ({
       {/* Avatar Container with Timer Ring */}
       <div className="relative flex items-center justify-center">
         {isCurrentTurn && (
-          <svg className="absolute -inset-1 w-14 h-14 sm:w-16 sm:h-16 -rotate-90 pointer-events-none">
+          <svg viewBox="0 0 64 64" className="absolute -inset-1 w-12 h-12 sm:w-16 sm:h-16 -rotate-90 pointer-events-none">
             <circle
-              cx="50%"
-              cy="50%"
-              r="24"
+              cx="32"
+              cy="32"
+              r="28"
               className="stroke-amber-400/30"
               strokeWidth="4"
               fill="transparent"
             />
             <circle
-              cx="50%"
-              cy="50%"
-              r="24"
+              cx="32"
+              cy="32"
+              r="28"
               className="stroke-amber-400 transition-all duration-1000 ease-linear"
               strokeWidth="4"
-              strokeDasharray="150"
-              strokeDashoffset={`${(strokeDashoffset * 1.5)}`}
+              strokeDasharray="176"
+              strokeDashoffset={`${(strokeDashoffset * 1.76)}`}
               fill="transparent"
               strokeLinecap="round"
             />
@@ -129,7 +129,7 @@ export const Seat = ({
 
         {/* Player Avatar */}
         <div
-          className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-2xl sm:text-3xl bg-slate-900 border-2 shadow-xl relative transition-all ${
+          className={`w-10 h-10 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-xl sm:text-3xl bg-slate-900 border-2 shadow-xl relative transition-all ${
             player.isWinner
               ? 'border-amber-400 ring-4 ring-amber-400/50 scale-105 shadow-[0_0_25px_rgba(251,191,36,0.55)]'
               : isCurrentTurn
@@ -181,9 +181,9 @@ export const Seat = ({
       </div>
 
       {/* Player Info Box */}
-      <div className="bg-slate-950/85 backdrop-blur-md px-2 py-1 rounded-md border border-slate-700/70 shadow-lg text-center mt-1 min-w-[90px]">
+      <div className="bg-slate-950/85 backdrop-blur-md px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-md border border-slate-700/70 shadow-lg text-center mt-1 min-w-[74px] sm:min-w-[94px]">
         <div className="flex items-center justify-center gap-1">
-          <span className="text-xs font-semibold text-slate-200 truncate max-w-[70px]">
+          <span className="text-[10px] sm:text-xs font-semibold text-slate-200 truncate max-w-[60px] sm:max-w-[74px]">
             {player.name} {isSelf && '(You)'}
           </span>
           {player.isBot && (

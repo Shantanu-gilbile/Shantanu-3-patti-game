@@ -27,7 +27,7 @@ export const ChatBox = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 w-80 sm:w-96 bg-slate-950/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col z-50">
+    <div className="fixed inset-0 sm:inset-y-0 sm:left-auto sm:right-0 w-full sm:w-96 bg-slate-950/95 backdrop-blur-xl sm:border-l border-slate-800 shadow-2xl flex flex-col z-50">
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-slate-800">
         <div className="flex items-center gap-2">

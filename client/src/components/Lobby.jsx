@@ -129,7 +129,7 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-felt-board to-slate-950 p-4 sm:p-8 flex flex-col items-center">
+    <div className="min-h-[100dvh] bg-gradient-to-b from-slate-950 via-felt-board to-slate-950 p-3 sm:p-8 flex flex-col items-center">
       {/* Top Banner Disclaimer + User Controls */}
       <div className="w-full max-w-4xl bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 mb-6 text-center text-xs text-amber-300 font-medium flex flex-wrap items-center justify-between gap-2">
         <span>🎮 FOR ENTERTAINMENT ONLY — Virtual chips only.</span>

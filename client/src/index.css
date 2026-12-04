@@ -8,6 +8,8 @@ body {
   user-select: none;
   background-color: #050b08;
   color: #f1f5f9;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .font-cinzel {
