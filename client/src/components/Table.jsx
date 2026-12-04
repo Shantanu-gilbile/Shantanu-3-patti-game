@@ -4,6 +4,7 @@ import { Seat } from './Seat';
 import { Card } from './Card';
 import { ActionBar } from './ActionBar';
 import { ChatBox } from './ChatBox';
+import { HandRankingsPanel } from './HandRankingsPanel';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -459,8 +460,17 @@ export const Table = ({ onLeaveRoom }) => {
         )}
       </div>
 
-      {/* Middle Game Area (Oval Poker Table) */}
-      <main className="flex-1 flex items-center justify-center px-4 py-12 sm:px-8 sm:py-16 relative">
+      {/* Middle Game Area (Left Rules Chart + Oval Poker Table) */}
+      <main className="flex-1 flex items-center justify-center gap-5 xl:gap-8 px-4 py-12 sm:px-8 sm:py-16 relative">
+        {/* Left-Side 3 Patti Hand Rankings Visual Chart (Desktop) */}
+        <aside className="hidden lg:block w-64 xl:w-72 shrink-0 z-20">
+          <HandRankingsPanel
+            activeHandType={
+              !cardsHidden && selfPlayer?.handEvaluation ? selfPlayer.handEvaluation.type : null
+            }
+          />
+        </aside>
+
         <div className="w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] max-h-[60vh] rounded-[100px] sm:rounded-[180px] bg-gradient-to-b from-[#195b32] via-[#0f3d20] to-[#0a2c16] border-[10px] sm:border-[16px] border-[#2c180e] shadow-[inset_0_0_80px_rgba(0,0,0,0.8),0_20px_50px_rgba(0,0,0,0.9)] relative flex items-center justify-center">
           {/* Subtle table felt inner pattern & casino markings */}
           <div className="absolute inset-4 rounded-[80px] sm:rounded-[160px] border border-amber-400/20 pointer-events-none opacity-40" />
@@ -707,40 +717,19 @@ export const Table = ({ onLeaveRoom }) => {
         </div>
       )}
 
-      {/* Hand Rankings Rules Modal */}
+      {/* Hand Rankings Rules Modal (with visual card chart) */}
       {showHandRanksModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl text-xs">
-            <h3 className="text-base font-bold text-amber-400 mb-3 font-cinzel">Teen Patti Hand Rankings</h3>
-            <div className="space-y-2.5 text-slate-300">
-              <div className="bg-slate-800/80 p-2 rounded-xl border border-slate-700/60">
-                <span className="font-bold text-amber-400 block">1. Trail / Trio / Set (Three of a kind)</span>
-                Three cards of the same rank (e.g. A-A-A is highest, 2-2-2 is lowest).
-              </div>
-              <div className="bg-slate-800/80 p-2 rounded-xl border border-slate-700/60">
-                <span className="font-bold text-amber-400 block">2. Pure Sequence (Straight Flush)</span>
-                Three consecutive cards of the same suit. A-K-Q is highest, <b>A-2-3 is second highest</b>, then K-Q-J down to 4-3-2.
-              </div>
-              <div className="bg-slate-800/80 p-2 rounded-xl border border-slate-700/60">
-                <span className="font-bold text-amber-400 block">3. Sequence (Normal Straight)</span>
-                Three consecutive cards not of the same suit. Order is A-K-Q, <b>A-2-3</b>, K-Q-J ... 4-3-2.
-              </div>
-              <div className="bg-slate-800/80 p-2 rounded-xl border border-slate-700/60">
-                <span className="font-bold text-amber-400 block">4. Color (Flush)</span>
-                Three cards of the same suit that are not in sequence. High card breaks ties.
-              </div>
-              <div className="bg-slate-800/80 p-2 rounded-xl border border-slate-700/60">
-                <span className="font-bold text-amber-400 block">5. Pair (Double)</span>
-                Two cards of the same rank. Highest pair wins; third card acts as kicker.
-              </div>
-              <div className="bg-slate-800/80 p-2 rounded-xl border border-slate-700/60">
-                <span className="font-bold text-amber-400 block">6. High Card</span>
-                When no other combination is formed. Highest card wins.
-              </div>
-            </div>
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 max-w-md w-full shadow-2xl">
+            <HandRankingsPanel
+              compact
+              activeHandType={
+                !cardsHidden && selfPlayer?.handEvaluation ? selfPlayer.handEvaluation.type : null
+              }
+            />
             <button
               onClick={() => setShowHandRanksModal(false)}
-              className="mt-4 w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 rounded-xl text-xs transition"
+              className="mt-3 w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 rounded-xl text-xs transition"
             >
               Got It
             </button>
