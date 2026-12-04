@@ -23,6 +23,14 @@ export const SocketProvider = ({ children }) => {
   const [loanPlayers, setLoanPlayers] = useState([]);
   const [incomingLoanRequests, setIncomingLoanRequests] = useState([]);
   const [loanStatusMessage, setLoanStatusMessage] = useState(null);
+  const [topupConfig, setTopupConfig] = useState({
+    qrImage: null,
+    coinsPerRupee: 1000,
+    payeeName: 'Shantanu',
+    updatedAt: null
+  });
+  const [topupRequests, setTopupRequests] = useState([]);
+  const [topupStatusMessage, setTopupStatusMessage] = useState(null);
   const [muted, setMuted] = useState(false);
 
   const prevTurnRef = useRef(null);
@@ -193,6 +201,27 @@ export const SocketProvider = ({ children }) => {
           setTimeout(() => setNoticeMessage(null), 5000);
         });
 
+        s.on('topup:config', (config) => {
+          if (config) {
+            setTopupConfig(config);
+          }
+        });
+
+        s.on('topup:request_sent', (data) => {
+          setTopupStatusMessage(data.message);
+          setTimeout(() => setTopupStatusMessage(null), 5000);
+        });
+
+        s.on('admin:topup_requests', (list) => {
+          setTopupRequests(list || []);
+        });
+
+        s.on('admin:new_topup_claim', (claim) => {
+          sounds.playTurnAlert();
+          setNoticeMessage(`${claim.name} reported paying ₹${claim.rupees} for 🪙 ${claim.coins.toLocaleString()} coins.`);
+          setTimeout(() => setNoticeMessage(null), 6000);
+        });
+
         s.on('loan:players_list', (list) => {
           setLoanPlayers(list || []);
         });
@@ -322,6 +351,24 @@ export const SocketProvider = ({ children }) => {
     }
   };
 
+  const updateTopupQr = (qrImage) => {
+    if (socket && userRef.current) {
+      socket.emit('admin:update_topup_qr', { qrImage });
+    }
+  };
+
+  const submitTopupPayment = (rupees, note = '') => {
+    if (socket && userRef.current) {
+      socket.emit('topup:submit_payment', { rupees: Number(rupees), note });
+    }
+  };
+
+  const resolveTopupRequest = (requestId, approved) => {
+    if (socket && userRef.current) {
+      socket.emit('admin:resolve_topup_request', { requestId, approved });
+    }
+  };
+
   return (
     <SocketContext.Provider value={{
       firebaseUser,
@@ -349,6 +396,12 @@ export const SocketProvider = ({ children }) => {
       loanPlayers,
       incomingLoanRequests,
       loanStatusMessage,
+      topupConfig,
+      topupRequests,
+      topupStatusMessage,
+      updateTopupQr,
+      submitTopupPayment,
+      resolveTopupRequest,
       muted,
       toggleSound
     }}>

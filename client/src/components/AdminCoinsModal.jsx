@@ -1,15 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
-import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield } from 'lucide-react';
+import { resizeQrImageToDataUrl } from '../utils/imageUpload';
+import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield, QrCode, Upload, Trash2, Check } from 'lucide-react';
 
 export const AdminCoinsModal = ({ isOpen, onClose }) => {
-  const { socket, adminUsers, adminMessage } = useGame();
+  const {
+    socket,
+    adminUsers,
+    adminMessage,
+    topupConfig,
+    topupRequests,
+    updateTopupQr,
+    resolveTopupRequest
+  } = useGame();
   const [search, setSearch] = useState('');
   const [customAmounts, setCustomAmounts] = useState({});
+  const [qrError, setQrError] = useState(null);
+  const qrFileRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && socket) {
       socket.emit('admin:get_users');
+      socket.emit('admin:get_topup_requests');
     }
   }, [isOpen, socket]);
 
@@ -28,6 +40,19 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
     const num = Number(amount);
     if (!socket || Number.isNaN(num) || num < 0) return;
     socket.emit('admin:update_coins', { targetUid, amount: num, mode });
+  };
+
+  const handleQrUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setQrError(null);
+    try {
+      const dataUrl = await resizeQrImageToDataUrl(file);
+      updateTopupQr(dataUrl);
+    } catch (err) {
+      setQrError(err.message);
+    }
   };
 
   return (
@@ -68,6 +93,106 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
           <div className="mb-3 bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-xs px-3 py-2 rounded-xl flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{adminMessage}</span>
+          </div>
+        )}
+
+        {/* Top-Up QR Upload Manager (₹1 = 1,000 Coins) */}
+        <div className="mb-3 bg-slate-800/60 border border-amber-500/30 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+              {topupConfig?.qrImage ? (
+                <img
+                  src={topupConfig.qrImage}
+                  alt="Top-up QR"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <QrCode className="w-6 h-6 text-slate-500" />
+              )}
+            </div>
+            <div>
+              <div className="text-xs font-bold text-amber-300">
+                Top-Up Payment QR (₹1 = 1,000 Coins)
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Shown with &ldquo;For top up pay Shantanu&rdquo; to all players
+              </div>
+              {qrError && <div className="text-[11px] text-rose-400 mt-0.5">{qrError}</div>}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <input
+              ref={qrFileRef}
+              type="file"
+              accept="image/*"
+              onChange={handleQrUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => qrFileRef.current?.click()}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1 transition active:scale-95"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {topupConfig?.qrImage ? 'Change QR' : 'Upload QR'}
+            </button>
+            {topupConfig?.qrImage && (
+              <button
+                type="button"
+                onClick={() => updateTopupQr(null)}
+                className="p-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 text-rose-300 border border-rose-700/50 transition"
+                title="Remove QR"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Pending Top-Up Payment Claims */}
+        {topupRequests?.length > 0 && (
+          <div className="mb-3 bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-3 space-y-2">
+            <div className="text-xs font-bold text-emerald-300 flex items-center justify-between">
+              <span>Pending Top-Up Claims ({topupRequests.length})</span>
+              <span className="text-[10px] text-slate-400 font-normal">₹1 = 1,000 Coins</span>
+            </div>
+            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+              {topupRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="bg-slate-900/80 border border-slate-700/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate">
+                      {req.name}{' '}
+                      <span className="text-emerald-300 font-semibold">
+                        paid ₹{req.rupees} → +🪙 {req.coins.toLocaleString()}
+                      </span>
+                    </div>
+                    {req.note && (
+                      <div className="text-[11px] text-slate-400 truncate">Ref: {req.note}</div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => resolveTopupRequest(req.id, true)}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] flex items-center gap-1 transition active:scale-95"
+                    >
+                      <Check className="w-3 h-3" /> Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolveTopupRequest(req.id, false)}
+                      className="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] transition active:scale-95"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

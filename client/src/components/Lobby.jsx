@@ -1,46 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { AVATARS } from '../utils/userStorage';
+import { resizeSquareAvatarToDataUrl } from '../utils/imageUpload';
 import { AdminCoinsModal } from './AdminCoinsModal';
 import { CoinShareModal } from './CoinShareModal';
-import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight, Camera, Trash2, Bot } from 'lucide-react';
-
-function resizeImageToDataUrl(file, size = 160, quality = 0.82) {
-  return new Promise((resolve, reject) => {
-    if (!file || !file.type.startsWith('image/')) {
-      reject(new Error('Please select a valid image file (PNG, JPG, WebP).'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Failed to read image file.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image file.'));
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        const minDim = Math.min(img.width, img.height);
-        const sx = (img.width - minDim) / 2;
-        const sy = (img.height - minDim) / 2;
-        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
+import { TopUpModal } from './TopUpModal';
+import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, QrCode, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight, Camera, Trash2, Bot } from 'lucide-react';
 
 export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   const {
     user,
     updateProfile,
-    claimDailyTopup,
     signOut,
     publicRooms,
     socket,
+    topupRequests,
     muted,
     toggleSound,
     errorMessage,
@@ -55,6 +29,7 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showLoanModal, setShowLoanModal] = useState(false);
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
   const fileInputRef = useRef(null);
 
   // New room settings
@@ -76,7 +51,7 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
     e.target.value = '';
     if (!file) return;
     try {
-      const dataUrl = await resizeImageToDataUrl(file, 160, 0.82);
+      const dataUrl = await resizeSquareAvatarToDataUrl(file, 160, 0.82);
       setPreviewPhoto(dataUrl);
       const trimmed = name.trim().length >= 2 ? name.trim() : user.name;
       updateProfile(trimmed, selectedAvatar, dataUrl);
@@ -133,7 +108,14 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
       {/* Top Banner Disclaimer + User Controls */}
       <div className="w-full max-w-4xl bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 mb-6 text-center text-xs text-amber-300 font-medium flex flex-wrap items-center justify-between gap-2">
         <span>🎮 FOR ENTERTAINMENT ONLY — Virtual chips only.</span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setShowTopUpModal(true)}
+            className="flex items-center gap-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold px-2.5 py-1 rounded-lg text-xs transition active:scale-95 shadow"
+            title="Top-Up Coins (₹1 = 1,000 Coins)"
+          >
+            <QrCode className="w-3.5 h-3.5" /> Top-Up
+          </button>
           <button
             onClick={() => setShowLoanModal(true)}
             className="flex items-center gap-1 bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-bold px-2.5 py-1 rounded-lg text-xs transition active:scale-95 shadow"
@@ -147,6 +129,11 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
               className="flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs transition active:scale-95 shadow"
             >
               <Shield className="w-3.5 h-3.5" /> Manage Coins
+              {topupRequests?.length > 0 && (
+                <span className="ml-0.5 bg-emerald-700 text-white text-[10px] px-1.5 rounded-full">
+                  {topupRequests.length}
+                </span>
+              )}
             </button>
           )}
           <button
@@ -189,10 +176,10 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold font-cinzel text-amber-400">Player Card</h2>
               <button
-                onClick={claimDailyTopup}
-                className="flex items-center gap-1 text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full border border-amber-500/40 transition active:scale-95"
+                onClick={() => setShowTopUpModal(true)}
+                className="flex items-center gap-1 text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full border border-amber-500/40 font-semibold transition active:scale-95"
               >
-                <Gift className="w-3.5 h-3.5" /> Free Top-Up
+                <QrCode className="w-3.5 h-3.5" /> Top-Up
               </button>
             </div>
 
@@ -592,6 +579,12 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
       <CoinShareModal
         isOpen={showLoanModal}
         onClose={() => setShowLoanModal(false)}
+      />
+
+      {/* Top-Up QR & Payment Modal */}
+      <TopUpModal
+        isOpen={showTopUpModal}
+        onClose={() => setShowTopUpModal(false)}
       />
     </div>
   );

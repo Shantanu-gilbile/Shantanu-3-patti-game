@@ -109,3 +109,28 @@ test('UserStore toggleLoanBlock blocks and unblocks loan senders cleanly', async
   const unblocked = await store.toggleLoanBlock('target', 'spammer', false);
   assert.deepStrictEqual(unblocked.blockedLoanFrom, []);
 });
+
+test('UserStore manages topup QR config cleanly with validation', async () => {
+  const store = new UserStore();
+  store.settingsLoaded = true;
+  store.saveSettingsLocal = () => {};
+
+  const initial = await store.getTopupConfig();
+  assert.strictEqual(initial.qrImage, null);
+  assert.strictEqual(initial.coinsPerRupee, 1000);
+  assert.strictEqual(initial.payeeName, 'Shantanu');
+
+  const invalidRes = await store.setTopupQr('javascript:alert(1)');
+  assert.strictEqual(invalidRes.success, false);
+
+  const validQr = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+  const okRes = await store.setTopupQr(validQr);
+  assert.strictEqual(okRes.success, true);
+  assert.strictEqual(okRes.config.qrImage, validQr);
+  assert.strictEqual(okRes.config.coinsPerRupee, 1000);
+  assert.strictEqual(okRes.config.payeeName, 'Shantanu');
+
+  const clearRes = await store.setTopupQr(null);
+  assert.strictEqual(clearRes.success, true);
+  assert.strictEqual((await store.getTopupConfig()).qrImage, null);
+});

@@ -8,13 +8,22 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, '../data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
 const AVATARS = ['🦁', '🐯', '🦊', '🐺', '🦅', '👑', '🃏', '🥷', '🚀', '💎'];
+const DEFAULT_TOPUP_CONFIG = {
+  qrImage: null,
+  coinsPerRupee: 1000,
+  payeeName: 'Shantanu',
+  updatedAt: null
+};
 
 export class UserStore {
   constructor() {
     this.cache = new Map();
     this.loaded = false;
+    this.topupConfig = null;
+    this.settingsLoaded = false;
   }
 
   ensureLocalLoaded() {
@@ -257,6 +266,89 @@ export class UserStore {
 
     this.ensureLocalLoaded();
     return Array.from(this.cache.values()).sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+  }
+
+  saveSettingsLocal(config) {
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      let existing = {};
+      if (fs.existsSync(SETTINGS_FILE)) {
+        existing = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8') || '{}');
+      }
+      existing.topup = config;
+      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(existing, null, 2), 'utf8');
+    } catch (err) {
+      console.error('Failed to save local settings:', err.message);
+    }
+  }
+
+  async getTopupConfig() {
+    if (this.topupConfig) {
+      return this.topupConfig;
+    }
+
+    if (hasFirestore()) {
+      const db = getFirestoreDb();
+      const snap = await db.collection('app_settings').doc('topup').get();
+      if (snap.exists) {
+        this.topupConfig = { ...DEFAULT_TOPUP_CONFIG, ...snap.data() };
+        return this.topupConfig;
+      }
+      this.topupConfig = { ...DEFAULT_TOPUP_CONFIG };
+      return this.topupConfig;
+    }
+
+    if (!this.settingsLoaded) {
+      this.settingsLoaded = true;
+      try {
+        if (fs.existsSync(SETTINGS_FILE)) {
+          const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8') || '{}');
+          if (parsed.topup) {
+            this.topupConfig = { ...DEFAULT_TOPUP_CONFIG, ...parsed.topup };
+            return this.topupConfig;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load local settings:', err.message);
+      }
+    }
+
+    this.topupConfig = { ...DEFAULT_TOPUP_CONFIG };
+    return this.topupConfig;
+  }
+
+  async setTopupQr(qrImage) {
+    let nextQr = null;
+    if (qrImage !== null && qrImage !== '') {
+      const isValidDataImg =
+        typeof qrImage === 'string' &&
+        /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(qrImage) &&
+        qrImage.length <= 450000;
+      if (!isValidDataImg) {
+        return { success: false, reason: 'Invalid QR image format or file too large (max ~330KB).' };
+      }
+      nextQr = qrImage;
+    }
+
+    const updated = {
+      qrImage: nextQr,
+      coinsPerRupee: 1000,
+      payeeName: 'Shantanu',
+      updatedAt: Date.now()
+    };
+    this.topupConfig = updated;
+
+    if (hasFirestore()) {
+      const db = getFirestoreDb();
+      await db.collection('app_settings').doc('topup').set(updated, { merge: true });
+    } else {
+      this.settingsLoaded = true;
+      this.saveSettingsLocal(updated);
+    }
+
+    return { success: true, config: updated };
   }
 }
 

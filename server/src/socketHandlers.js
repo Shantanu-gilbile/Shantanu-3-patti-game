@@ -37,6 +37,7 @@ export function registerSocketHandlers(io, roomManager) {
   const rateLimiter = new RateLimiter(20, 1000);
   const onlineUsers = new Map(); // uid -> count of active sockets
   const pendingLoanRequests = new Map(); // requestId -> { id, fromUid, ... }
+  const pendingTopupClaims = new Map(); // requestId -> { id, uid, name, email, rupees, coins, note, createdAt }
 
   // Authenticate every socket connection via Firebase Google ID token
   io.use(async (socket, next) => {
@@ -76,9 +77,15 @@ export function registerSocketHandlers(io, roomManager) {
     onlineUsers.set(uid, (onlineUsers.get(uid) || 0) + 1);
     socket.join(`user:${uid}`);
 
-    // Send verified profile + server-authoritative chip balance
+    // Send verified profile + server-authoritative chip balance + top-up QR config
     const latestProfile = await userStore.getUser(uid);
     socket.emit('auth:profile', latestProfile);
+    socket.emit('topup:config', await userStore.getTopupConfig());
+
+    if (isAdminEmail(socket.authUser?.email)) {
+      socket.join('admins');
+      socket.emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
+    }
 
     // Rate limiting middleware per socket event
     socket.use(([event, ...args], next) => {
@@ -116,6 +123,45 @@ export function registerSocketHandlers(io, roomManager) {
       }
       io.to(`user:${uid}`).emit('auth:profile', res.user);
       roomManager.syncUserChipsInRooms(uid, res.user.chips);
+    });
+
+    socket.on('topup:get_config', async () => {
+      socket.emit('topup:config', await userStore.getTopupConfig());
+    });
+
+    socket.on('topup:submit_payment', async ({ rupees, note }) => {
+      const numRupees = Math.floor(Number(rupees));
+      if (!Number.isFinite(numRupees) || numRupees <= 0 || numRupees > 100000) {
+        return socket.emit('game:error', { message: 'Please enter a valid rupee amount (₹1 - ₹1,00,000).' });
+      }
+
+      const profile = await userStore.getUser(uid);
+      if (!profile) {
+        return socket.emit('game:error', { message: 'User profile not found.' });
+      }
+
+      const config = await userStore.getTopupConfig();
+      const coins = numRupees * (config.coinsPerRupee || 1000);
+      const claim = {
+        id: crypto.randomUUID(),
+        uid,
+        name: profile.name,
+        email: profile.email,
+        avatar: profile.avatar,
+        customPhoto: profile.customPhoto || null,
+        photoURL: profile.photoURL || null,
+        rupees: numRupees,
+        coins,
+        note: typeof note === 'string' ? note.trim().slice(0, 60) : '',
+        createdAt: Date.now()
+      };
+
+      pendingTopupClaims.set(claim.id, claim);
+      io.to('admins').emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
+      io.to('admins').emit('admin:new_topup_claim', claim);
+      socket.emit('topup:request_sent', {
+        message: `Notified Shantanu! Request for 🪙 ${coins.toLocaleString()} coins (₹${numRupees}) sent.`
+      });
     });
 
     // 1. Lobby: List public rooms
@@ -422,6 +468,70 @@ export function registerSocketHandlers(io, roomManager) {
       socket.emit('admin:users_list', list);
       socket.emit('admin:action_success', {
         message: `Updated ${updated.name}'s balance to 🪙 ${updated.chips.toLocaleString()}`
+      });
+    });
+
+    socket.on('admin:update_topup_qr', async ({ qrImage }) => {
+      if (!isAdminEmail(socket.authUser?.email)) {
+        return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
+      }
+
+      const res = await userStore.setTopupQr(qrImage ?? null);
+      if (!res.success) {
+        return socket.emit('game:error', { message: res.reason });
+      }
+
+      io.emit('topup:config', res.config);
+      socket.emit('admin:action_success', {
+        message: res.config.qrImage ? 'Top-up payment QR updated!' : 'Top-up payment QR removed.'
+      });
+    });
+
+    socket.on('admin:get_topup_requests', () => {
+      if (!isAdminEmail(socket.authUser?.email)) {
+        return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
+      }
+      socket.emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
+    });
+
+    socket.on('admin:resolve_topup_request', async ({ requestId, approved }) => {
+      if (!isAdminEmail(socket.authUser?.email)) {
+        return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
+      }
+
+      const claim = pendingTopupClaims.get(requestId);
+      if (!claim) {
+        return socket.emit('game:error', { message: 'Top-up request already handled or expired.' });
+      }
+
+      pendingTopupClaims.delete(requestId);
+      io.to('admins').emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
+
+      if (!approved) {
+        io.to(`user:${claim.uid}`).emit('game:error', {
+          message: `Top-up request for ₹${claim.rupees} was declined by Shantanu.`
+        });
+        socket.emit('admin:action_success', { message: `Dismissed top-up claim from ${claim.name}.` });
+        return;
+      }
+
+      const updated = await userStore.adjustChips(claim.uid, claim.coins, 'add');
+      if (!updated) {
+        return socket.emit('game:error', { message: 'Player account not found.' });
+      }
+
+      roomManager.syncUserChipsInRooms(claim.uid, updated.chips);
+      io.to(`user:${claim.uid}`).emit('auth:profile', updated);
+      io.to(`user:${claim.uid}`).emit('admin:coins_received', {
+        amount: claim.coins,
+        newBalance: updated.chips,
+        message: `Shantanu approved your ₹${claim.rupees} top-up (+🪙 ${claim.coins.toLocaleString()} coins)!`
+      });
+
+      const list = await buildAdminUserList();
+      io.to('admins').emit('admin:users_list', list);
+      socket.emit('admin:action_success', {
+        message: `Added 🪙 ${claim.coins.toLocaleString()} coins to ${claim.name} (₹${claim.rupees}).`
       });
     });
 
