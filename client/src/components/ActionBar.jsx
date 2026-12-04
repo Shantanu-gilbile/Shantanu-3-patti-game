@@ -41,7 +41,9 @@ export const ActionBar = ({
   if (!isPlaying || isPacked) {
     return (
       <div className="bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-3 text-center text-sm text-slate-400 max-w-xl mx-auto shadow-2xl">
-        {isPacked
+        {selfPlayer.isSpectating
+          ? 'Round in progress — you will join automatically next round!'
+          : isPacked
           ? 'You have packed. Waiting for current round to conclude...'
           : gameState.roundState === 'WAITING'
           ? 'Waiting for players to ready up and game to start...'

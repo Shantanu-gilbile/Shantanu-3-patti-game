@@ -69,6 +69,10 @@ export class GameRoom {
       seatIndex++;
     }
 
+    const isMidRound = this.roundState === 'PLAYING' || this.roundState === 'SHOWDOWN';
+    const currentTurnPlayerId = this.players[this.currentTurnIndex]?.id || null;
+    const dealerPlayerId = this.players[this.dealerIndex]?.id || null;
+
     const newPlayer = {
       id: player.id,
       name: player.name,
@@ -78,11 +82,12 @@ export class GameRoom {
       isReady: false,
       isConnected: true,
       socketId: player.socketId,
-      // Round-specific properties
+      // Round-specific properties (if joining mid-round, sit out until next round)
       cards: [],
       isBlind: true,
       hasSeenCards: false,
-      isPacked: false,
+      isPacked: isMidRound,
+      isSpectating: isMidRound,
       blindTurnCount: 0,
       currentBet: 0,
       totalBetInRound: 0,
@@ -97,6 +102,16 @@ export class GameRoom {
 
     this.players.push(newPlayer);
     this.players.sort((a, b) => a.seatIndex - b.seatIndex);
+
+    // Keep turn and dealer pointers synced after re-sorting seats
+    if (currentTurnPlayerId) {
+      this.currentTurnIndex = this.players.findIndex(p => p.id === currentTurnPlayerId);
+    }
+    if (dealerPlayerId) {
+      const newDealerIdx = this.players.findIndex(p => p.id === dealerPlayerId);
+      if (newDealerIdx !== -1) this.dealerIndex = newDealerIdx;
+    }
+
     return { success: true, player: newPlayer };
   }
 
@@ -155,6 +170,7 @@ export class GameRoom {
       p.isBlind = true;
       p.hasSeenCards = false;
       p.isPacked = false;
+      p.isSpectating = false;
       p.blindTurnCount = 0;
       p.currentBet = 0;
       p.totalBetInRound = 0;
@@ -259,6 +275,7 @@ export class GameRoom {
       p.isWinner = false;
       p.wonAmount = 0;
       p.netGain = 0;
+      p.isSpectating = false;
       if (p.chips >= this.config.bootAmount && p.isConnected) {
         p.isPacked = false;
         p.hasSeenCards = false;
@@ -703,6 +720,7 @@ export class GameRoom {
           p.currentBet = 0;
           p.totalBetInRound = 0;
           p.isPacked = false;
+          p.isSpectating = false;
           p.isBlind = true;
           p.hasSeenCards = false;
         });
@@ -746,7 +764,8 @@ export class GameRoom {
       },
       players: this.players.map(p => {
         const isSelf = p.id === forPlayerId;
-        const revealCards = (this.roundState === 'SHOWDOWN' && !p.isPacked) || (isSelf && p.hasSeenCards);
+        // Reveal all dealt players' cards after round ends (SHOWDOWN) so everyone can see who held what
+        const revealCards = (this.roundState === 'SHOWDOWN' && p.cards.length === 3) || (isSelf && p.hasSeenCards);
 
         let handEvaluation = null;
         if (revealCards && p.cards.length === 3) {
@@ -769,6 +788,7 @@ export class GameRoom {
           isBlind: p.isBlind,
           hasSeenCards: p.hasSeenCards,
           isPacked: p.isPacked,
+          isSpectating: !!p.isSpectating,
           isWinner: p.isWinner,
           wonAmount: p.wonAmount || 0,
           netGain: p.netGain || 0,

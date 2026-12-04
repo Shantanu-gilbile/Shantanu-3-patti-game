@@ -66,5 +66,35 @@ test('GameRoom records wonAmount, netGain, and lastRoundSummary after round ends
   assert.strictEqual(winnerPublic.wonAmount, 300);
   assert.strictEqual(winnerPublic.netGain, 100);
 
+  // At SHOWDOWN, packed player's dealt cards are also revealed so everyone sees who held what
+  const loserPublic = publicState.players.find(p => p.id === nextId);
+  assert.strictEqual(loserPublic.cards.length, 3);
+  assert.ok(loserPublic.cards.every(c => c !== '?'), 'Packed player cards are revealed after round ends');
+
+  room.clearTimers();
+});
+
+test('GameRoom excludes players joining mid-round until the next round starts', () => {
+  const room = new GameRoom('TEST03', 'MidRound Room', false, { bootAmount: 100, startingChips: 10000 });
+  room.addPlayer({ id: 'p1', name: 'Alice', chips: 10000, socketId: 's1' });
+  room.addPlayer({ id: 'p2', name: 'Bob', chips: 10000, socketId: 's2' });
+
+  room.startRound();
+  assert.strictEqual(room.roundState, 'PLAYING');
+
+  // Join p3 mid-round
+  const joinRes = room.addPlayer({ id: 'p3', name: 'Charlie', chips: 10000, socketId: 's3' });
+  assert.strictEqual(joinRes.success, true);
+  assert.strictEqual(joinRes.player.isPacked, true);
+  assert.strictEqual(joinRes.player.isSpectating, true);
+  assert.strictEqual(joinRes.player.cards.length, 0);
+  assert.strictEqual(room.getActivePlayers().length, 2, 'Mid-round joiner must not enter active round');
+
+  // Next round includes p3
+  room.startRound();
+  assert.strictEqual(room.getActivePlayers().length, 3);
+  assert.strictEqual(room.getPlayer('p3').isSpectating, false);
+  assert.strictEqual(room.getPlayer('p3').cards.length, 3);
+
   room.clearTimers();
 });

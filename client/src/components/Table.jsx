@@ -5,6 +5,8 @@ import { Card } from './Card';
 import { ActionBar } from './ActionBar';
 import { ChatBox } from './ChatBox';
 import { HandRankingsPanel } from './HandRankingsPanel';
+import { HowToPlayModal } from './HowToPlayModal';
+import { getSeatLayout } from '../utils/seatLayout';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -16,18 +18,10 @@ import {
   CheckCircle,
   HelpCircle,
   Coins,
-  RotateCcw
+  RotateCcw,
+  BookOpen
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
-
-const SEAT_DEST_COORDS = [
-  { x: '50%', y: '86%', rot: '0deg' },    // 0: Bottom Center (Self)
-  { x: '13%', y: '68%', rot: '-18deg' },  // 1: Bottom Left
-  { x: '13%', y: '28%', rot: '-12deg' },  // 2: Top Left
-  { x: '50%', y: '10%', rot: '0deg' },    // 3: Top Center
-  { x: '87%', y: '28%', rot: '12deg' },   // 4: Top Right
-  { x: '87%', y: '68%', rot: '18deg' }    // 5: Bottom Right
-];
 
 export const Table = ({ onLeaveRoom }) => {
   const {
@@ -44,6 +38,7 @@ export const Table = ({ onLeaveRoom }) => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showHandRanksModal, setShowHandRanksModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [showRestartModal, setShowRestartModal] = useState(false);
   const [localTurnTime, setLocalTurnTime] = useState(30);
   const [cardsHidden, setCardsHidden] = useState(false);
@@ -89,9 +84,7 @@ export const Table = ({ onLeaveRoom }) => {
       clearDealTimers();
 
       const players = gameState.players || [];
-      const maxP = gameState.config?.maxPlayers || 6;
-      const selfP = players.find((p) => p.id === user.id);
-      const selfSeat = selfP ? selfP.seatIndex : 0;
+      const selfIdx = Math.max(0, players.findIndex((p) => p.id === user.id));
 
       // Build clockwise dealing order starting left of dealer
       const dealOrder = [];
@@ -99,8 +92,8 @@ export const Table = ({ onLeaveRoom }) => {
         const idx = (gameState.dealerIndex + offset) % players.length;
         const p = players[idx];
         if (p && (p.cardCount > 0 || (p.cards && p.cards.length > 0))) {
-          const relIdx = (p.seatIndex - selfSeat + maxP) % maxP;
-          dealOrder.push({ id: p.id, relIdx });
+          const visualIdx = (idx - selfIdx + players.length) % players.length;
+          dealOrder.push({ id: p.id, visualIdx, totalPlayers: players.length });
         }
       }
 
@@ -124,7 +117,7 @@ export const Table = ({ onLeaveRoom }) => {
 
       for (let step = 0; step < totalCards; step++) {
         const target = dealOrder[step % dealOrder.length];
-        const coords = SEAT_DEST_COORDS[target.relIdx % 6];
+        const coords = getSeatLayout(target.visualIdx, target.totalPlayers);
         const flyId = `${gameState.roundNumber}-${step}`;
         const launchAt = SHUFFLE_MS + step * STEP_MS;
 
@@ -132,7 +125,7 @@ export const Table = ({ onLeaveRoom }) => {
           sounds.playCardDeal();
           setFlyingCards((prev) => [
             ...prev,
-            { id: flyId, destX: coords.x, destY: coords.y, destRot: coords.rot }
+            { id: flyId, destX: coords.destX, destY: coords.destY, destRot: coords.destRot }
           ]);
         }, launchAt);
 
@@ -170,15 +163,15 @@ export const Table = ({ onLeaveRoom }) => {
     prevActionKeyRef.current = actionKey;
 
     const players = gameState.players || [];
-    const maxP = gameState.config?.maxPlayers || 6;
-    const selfP = players.find((p) => p.id === user.id);
-    const selfSeat = selfP ? selfP.seatIndex : 0;
+    const selfIdx = Math.max(0, players.findIndex((p) => p.id === user.id));
 
     const spawnChipFrom = (player) => {
-      const relIdx = (player.seatIndex - selfSeat + maxP) % maxP;
-      const coords = SEAT_DEST_COORDS[relIdx % 6];
+      const pIdx = players.findIndex((p) => p.id === player.id);
+      if (pIdx === -1) return;
+      const visualIdx = (pIdx - selfIdx + players.length) % players.length;
+      const coords = getSeatLayout(visualIdx, players.length);
       const chipId = `chip-${Date.now()}-${player.id}-${Math.random()}`;
-      setFlyingChips((prev) => [...prev, { id: chipId, srcX: coords.x, srcY: coords.y }]);
+      setFlyingChips((prev) => [...prev, { id: chipId, srcX: coords.destX, srcY: coords.destY }]);
       setTimeout(() => {
         setFlyingChips((prev) => prev.filter((c) => c.id !== chipId));
       }, 600);
@@ -283,18 +276,16 @@ export const Table = ({ onLeaveRoom }) => {
   const selfPlayer = gameState.players.find(p => p.id === user.id);
   const isHost = gameState.hostId === user.id;
 
-  // Re-orient seats so self is always at seat 0 (bottom)
-  const totalSeats = gameState.config.maxPlayers || 6;
-  const selfSeatIndex = selfPlayer ? selfPlayer.seatIndex : 0;
-
-  const orientedPlayers = gameState.players.map(p => {
-    // Relative position offset from self
-    const relativeIndex = (p.seatIndex - selfSeatIndex + totalSeats) % totalSeats;
-    return {
-      ...p,
-      relativeIndex
-    };
-  });
+  // Order seated players clockwise starting with self at visualIndex 0
+  const selfIdx = Math.max(0, gameState.players.findIndex(p => p.id === user.id));
+  const totalVisualSeats = gameState.players.length;
+  const orientedPlayers = [
+    ...gameState.players.slice(selfIdx),
+    ...gameState.players.slice(0, selfIdx)
+  ].map((p, idx) => ({
+    ...p,
+    visualIndex: idx
+  }));
 
   const handleAction = (event, data = {}) => {
     socket.emit(event, {
@@ -460,10 +451,19 @@ export const Table = ({ onLeaveRoom }) => {
         )}
       </div>
 
-      {/* Middle Game Area (Left Rules Chart + Oval Poker Table) */}
-      <main className="flex-1 flex items-center justify-center gap-5 xl:gap-8 px-4 py-12 sm:px-8 sm:py-16 relative">
-        {/* Left-Side 3 Patti Hand Rankings Visual Chart (Desktop) */}
-        <aside className="hidden lg:block w-64 xl:w-72 shrink-0 z-20">
+      {/* Middle Game Area (Upper-Left Know More + Far-Left Rules Chart + Oval Poker Table) */}
+      <main className="flex-1 flex items-center justify-center px-4 py-12 sm:px-8 sm:py-16 lg:pl-64 xl:pl-72 relative">
+        {/* Left Upper Corner "Know More" Beginner Guide Button */}
+        <button
+          onClick={() => setShowGuideModal(true)}
+          className="absolute top-2.5 left-3 sm:left-4 z-30 flex items-center gap-1.5 text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-3 py-1.5 rounded-full shadow-lg transition active:scale-95"
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>Know More</span>
+        </button>
+
+        {/* Left-Side 3 Patti Hand Rankings Visual Chart (Anchored far left on Desktop) */}
+        <aside className="hidden lg:block lg:absolute lg:left-3 xl:left-4 lg:top-1/2 lg:-translate-y-1/2 w-60 xl:w-64 z-20">
           <HandRankingsPanel
             activeHandType={
               !cardsHidden && selfPlayer?.handEvaluation ? selfPlayer.handEvaluation.type : null
@@ -534,33 +534,33 @@ export const Table = ({ onLeaveRoom }) => {
             {/* Round Winnings Summary (shown after each round in SHOWDOWN and WAITING) */}
             {gameState.lastRoundSummary && gameState.roundState !== 'PLAYING' && (
               <div className="mb-2 bg-slate-950/90 backdrop-blur-md border border-amber-500/50 rounded-2xl px-4 py-2.5 shadow-2xl w-full animate-fade-in">
-                <div className="flex items-center justify-between text-[10px] font-cinzel uppercase tracking-widest text-amber-400 mb-1">
-                  <span>Round {gameState.lastRoundSummary.roundNumber} Result</span>
+                <div className="flex items-center justify-between text-[10px] font-cinzel uppercase tracking-widest text-amber-400 mb-1.5">
+                  <span>🏆 Round {gameState.lastRoundSummary.roundNumber} Winner</span>
                   {gameState.roundState === 'SHOWDOWN' && nextRoundCountdown > 0 && (
                     <span className="text-slate-300 font-sans lowercase tracking-normal">
                       next in {nextRoundCountdown}s
                     </span>
                   )}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   {gameState.lastRoundSummary.winners.map((w) => (
-                    <div key={w.id} className="flex items-center justify-between gap-2 text-xs">
+                    <div key={w.id} className="flex items-center justify-between gap-2 text-xs bg-amber-500/10 px-2.5 py-1.5 rounded-xl border border-amber-500/20">
                       <div className="flex items-center gap-1.5 truncate">
                         <span>{w.avatar}</span>
                         <span className="font-bold text-white truncate">{w.name}</span>
                         {w.handName && (
-                          <span className="text-[10px] text-amber-300/90 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] text-amber-300 bg-black/40 px-1.5 py-0.5 rounded">
                             {w.handName}
                           </span>
                         )}
                       </div>
                       <div className="text-right shrink-0">
                         <span className="font-extrabold text-emerald-400">
-                          +🪙 {w.wonAmount.toLocaleString()}
+                          Won 🪙 {w.wonAmount.toLocaleString()}
                         </span>
                         {w.netGain >= 0 && (
                           <span className="text-[10px] text-slate-400 ml-1">
-                            (Net +{w.netGain.toLocaleString()})
+                            (+{w.netGain.toLocaleString()})
                           </span>
                         )}
                       </div>
@@ -629,7 +629,8 @@ export const Table = ({ onLeaveRoom }) => {
                 isCurrentTurn={gameState.currentTurnPlayerId === player.id}
                 turnTimeRemaining={localTurnTime}
                 isDealer={gameState.players[gameState.dealerIndex]?.id === player.id}
-                positionIndex={player.relativeIndex}
+                positionIndex={player.visualIndex}
+                totalSeats={totalVisualSeats}
                 isSelf={player.id === user.id}
                 reaction={playerReaction}
                 cardsHidden={cardsHidden}
@@ -716,6 +717,9 @@ export const Table = ({ onLeaveRoom }) => {
           </div>
         </div>
       )}
+
+      {/* Beginner Guide Modal (Know More) */}
+      <HowToPlayModal isOpen={showGuideModal} onClose={() => setShowGuideModal(false)} />
 
       {/* Hand Rankings Rules Modal (with visual card chart) */}
       {showHandRanksModal && (

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card } from './Card';
-import { Volume2, VolumeX, ShieldAlert, Sparkles } from 'lucide-react';
+import { getSeatLayout } from '../utils/seatLayout';
+import { Sparkles } from 'lucide-react';
 
 export const Seat = ({
   player,
@@ -8,6 +9,7 @@ export const Seat = ({
   turnTimeRemaining,
   isDealer,
   positionIndex,
+  totalSeats = 6,
   isSelf,
   reaction,
   cardsHidden = false,
@@ -23,19 +25,13 @@ export const Seat = ({
   const progress = isCurrentTurn ? (turnTimeRemaining / totalTime) * 100 : 0;
   const strokeDashoffset = 100 - progress;
 
-  // Relative seat position anchored around the oval rim so cards never overlap center/top pot
-  const positionClasses = [
-    '-bottom-10 sm:-bottom-12 left-1/2 -translate-x-1/2', // 0: Bottom Center (Self / Primary)
-    'bottom-4 -left-2 sm:left-4',                          // 1: Bottom Left
-    'top-4 -left-2 sm:left-4',                             // 2: Top Left
-    '-top-10 sm:-top-12 left-1/2 -translate-x-1/2',       // 3: Top Center
-    'top-4 -right-2 sm:right-4',                           // 4: Top Right
-    'bottom-4 -right-2 sm:right-4'                         // 5: Bottom Right
-  ][positionIndex % 6];
+  // Symmetric seat placement based on active player count (4 corners for 4 players, equal spacing for 5-6)
+  const { posClass: positionClasses } = getSeatLayout(positionIndex, totalSeats);
 
   const isSelfCardsMasked = isSelf && cardsHidden && roundState === 'PLAYING' && player.hasSeenCards;
   const canClickToToggle = isSelf && player.hasSeenCards && roundState === 'PLAYING' && onToggleHideCards;
-  const isShowdownRevealed = roundState === 'SHOWDOWN' && !player.isPacked && player.cards?.some((c) => c !== '?');
+  // At Showdown, reveal EVERY dealt player's cards (including packed players) so everyone sees who held what
+  const isShowdownRevealed = roundState === 'SHOWDOWN' && player.cards?.some((c) => c !== '?');
   const isSelfCardsVisible = isSelf && player.hasSeenCards && !isSelfCardsMasked && player.cards?.some((c) => c !== '?');
   const shouldSpreadCards = isShowdownRevealed || isSelfCardsVisible;
 
@@ -193,7 +189,11 @@ export const Seat = ({
 
         {/* Status badges */}
         <div className="mt-0.5 flex items-center justify-center gap-1">
-          {player.isPacked ? (
+          {player.isSpectating ? (
+            <span className="text-[9px] bg-slate-800 text-amber-300 px-1.5 rounded font-bold uppercase">
+              Next Round
+            </span>
+          ) : player.isPacked ? (
             <span className="text-[9px] bg-rose-950/80 text-rose-400 px-1.5 rounded font-bold uppercase">
               Packed
             </span>
