@@ -135,12 +135,12 @@ export class RoomManager {
     }
   }
 
-  syncUserProfileInRooms(uid, { name, avatar }) {
+  syncUserProfileInRooms(uid, { name, avatar, customPhoto }) {
     const roomId = this.playerToRoom.get(uid);
     if (!roomId) return;
     const room = this.getRoom(roomId);
     if (!room) return;
-    if (room.updatePlayerProfile(uid, { name, avatar })) {
+    if (room.updatePlayerProfile(uid, { name, avatar, customPhoto })) {
       this.broadcastRoom(room.id, 'game:state');
     }
   }

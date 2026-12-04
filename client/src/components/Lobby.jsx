@@ -1,9 +1,37 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { AVATARS } from '../utils/userStorage';
 import { AdminCoinsModal } from './AdminCoinsModal';
 import { CoinShareModal } from './CoinShareModal';
-import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight } from 'lucide-react';
+import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight, Camera, Trash2 } from 'lucide-react';
+
+function resizeImageToDataUrl(file, size = 160, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please select a valid image file (PNG, JPG, WebP).'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minDim = Math.min(img.width, img.height);
+        const sx = (img.width - minDim) / 2;
+        const sy = (img.height - minDim) / 2;
+        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   const {
@@ -21,11 +49,13 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
 
   const [name, setName] = useState(user.name);
   const [selectedAvatar, setSelectedAvatar] = useState(user.avatar);
+  const [previewPhoto, setPreviewPhoto] = useState(user.customPhoto || null);
   const [profileStatus, setProfileStatus] = useState(null); // { type: 'success' | 'error', text: string }
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showLoanModal, setShowLoanModal] = useState(false);
+  const fileInputRef = useRef(null);
 
   // New room settings
   const [tableName, setTableName] = useState(`${user.name}'s Table`);
@@ -36,7 +66,24 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   useEffect(() => {
     setName(user.name);
     setSelectedAvatar(user.avatar);
-  }, [user.name, user.avatar]);
+    setPreviewPhoto(user.customPhoto || null);
+  }, [user.name, user.avatar, user.customPhoto]);
+
+  const handlePhotoSelect = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 160, 0.82);
+      setPreviewPhoto(dataUrl);
+      const trimmed = name.trim().length >= 2 ? name.trim() : user.name;
+      updateProfile(trimmed, selectedAvatar, dataUrl);
+      setProfileStatus({ type: 'success', text: 'Profile picture updated!' });
+      setTimeout(() => setProfileStatus(null), 3000);
+    } catch (err) {
+      setProfileStatus({ type: 'error', text: err.message });
+    }
+  };
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
@@ -45,7 +92,7 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
       setProfileStatus({ type: 'error', text: 'Nickname must be at least 2 characters.' });
       return;
     }
-    updateProfile(trimmed, selectedAvatar);
+    updateProfile(trimmed, selectedAvatar, previewPhoto);
     setName(trimmed);
     setTableName(`${trimmed}'s Table`);
     setProfileStatus({ type: 'success', text: 'Profile updated!' });
@@ -133,11 +180,80 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
               </button>
             </div>
 
-            {/* Profile Avatar & Name */}
-            <div className="flex flex-col items-center mb-6">
-              <div className="w-20 h-20 rounded-full bg-slate-800 border-2 border-amber-400 flex items-center justify-center text-4xl shadow-lg mb-2">
-                {selectedAvatar}
+            {/* Profile Avatar & Custom Photo Upload */}
+            <div className="flex flex-col items-center mb-5">
+              <div className="relative mb-2">
+                <div className="w-20 h-20 rounded-full bg-slate-800 border-2 border-amber-400 flex items-center justify-center text-4xl shadow-lg overflow-hidden">
+                  {previewPhoto ? (
+                    <img
+                      src={previewPhoto}
+                      alt={user.name}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    selectedAvatar
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center justify-center border-2 border-slate-900 shadow-lg transition active:scale-95"
+                  title="Upload Profile Picture"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoSelect}
+                  className="hidden"
+                />
               </div>
+
+              {/* Photo Quick Actions */}
+              <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-full flex items-center gap-1 transition"
+                >
+                  <Camera className="w-3 h-3" /> {previewPhoto ? 'Change Pic' : 'Add Profile Pic'}
+                </button>
+                {user.photoURL && previewPhoto !== user.photoURL && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewPhoto(user.photoURL);
+                      const trimmed = name.trim().length >= 2 ? name.trim() : user.name;
+                      updateProfile(trimmed, selectedAvatar, user.photoURL);
+                      setProfileStatus({ type: 'success', text: 'Google photo applied!' });
+                      setTimeout(() => setProfileStatus(null), 3000);
+                    }}
+                    className="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-full transition"
+                  >
+                    Use Google Pic
+                  </button>
+                )}
+                {previewPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewPhoto(null);
+                      const trimmed = name.trim().length >= 2 ? name.trim() : user.name;
+                      updateProfile(trimmed, selectedAvatar, null);
+                      setProfileStatus({ type: 'success', text: 'Switched back to avatar!' });
+                      setTimeout(() => setProfileStatus(null), 3000);
+                    }}
+                    className="text-[11px] bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/50 px-2 py-1 rounded-full flex items-center gap-1 transition"
+                    title="Remove Profile Picture"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
               {user.isAdmin && (
                 <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold mb-1">
                   ADMIN ACCOUNT
@@ -165,14 +281,18 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
 
             {/* Avatar Selector */}
             <div className="mb-4">
-              <label className="text-xs text-slate-400 block mb-2">Choose Avatar:</label>
+              <label className="text-xs text-slate-400 block mb-2">Or Choose Avatar:</label>
               <div className="grid grid-cols-5 gap-2">
                 {AVATARS.map((av) => (
                   <button
                     key={av}
-                    onClick={() => setSelectedAvatar(av)}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAvatar(av);
+                      setPreviewPhoto(null);
+                    }}
                     className={`text-xl p-1.5 rounded-xl border transition ${
-                      selectedAvatar === av
+                      !previewPhoto && selectedAvatar === av
                         ? 'bg-amber-500/20 border-amber-400 scale-110'
                         : 'bg-slate-800 border-slate-700 hover:border-slate-500'
                     }`}

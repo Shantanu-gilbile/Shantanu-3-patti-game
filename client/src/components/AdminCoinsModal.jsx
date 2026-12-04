@@ -98,9 +98,9 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
                   className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {u.photoURL ? (
+                    {u.customPhoto || u.photoURL ? (
                       <img
-                        src={u.photoURL}
+                        src={u.customPhoto || u.photoURL}
                         alt={u.name}
                         className="w-10 h-10 rounded-full border border-amber-400/60 object-cover shrink-0"
                         referrerPolicy="no-referrer"

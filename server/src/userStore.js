@@ -113,7 +113,7 @@ export class UserStore {
     return this.persistUser(newUser);
   }
 
-  async updateProfile(uid, { name, avatar }) {
+  async updateProfile(uid, { name, avatar, customPhoto }) {
     const user = await this.getUser(uid);
     if (!user) return null;
 
@@ -121,10 +121,24 @@ export class UserStore {
       ? name.trim().slice(0, 20)
       : user.name;
 
+    let nextCustomPhoto = user.customPhoto || null;
+    if (customPhoto === null) {
+      nextCustomPhoto = null;
+    } else if (typeof customPhoto === 'string') {
+      const isValidDataImg =
+        /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(customPhoto) &&
+        customPhoto.length <= 150000;
+      const isGooglePhoto = Boolean(user.photoURL && customPhoto === user.photoURL);
+      if (isValidDataImg || isGooglePhoto) {
+        nextCustomPhoto = customPhoto;
+      }
+    }
+
     const updated = {
       ...user,
       name: cleanName,
       avatar: avatar || user.avatar,
+      customPhoto: nextCustomPhoto,
       updatedAt: Date.now()
     };
 

@@ -65,3 +65,28 @@ test('UserStore transferChips deducts from lender and adds to requester atomical
   const selfRes = await store.transferChips('lender', 'lender', 100);
   assert.strictEqual(selfRes.success, false);
 });
+
+test('UserStore updateProfile validates and stores customPhoto safely', async () => {
+  const store = new UserStore();
+  store.loaded = true;
+  store.saveLocal = () => {};
+
+  await store.getOrCreateUser({
+    uid: 'u1',
+    email: 'u1@gmail.com',
+    name: 'User One',
+    photoURL: 'https://lh3.googleusercontent.com/a/photo'
+  });
+
+  const validImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+  const res1 = await store.updateProfile('u1', { name: 'User One', avatar: '🦁', customPhoto: validImg });
+  assert.strictEqual(res1.customPhoto, validImg);
+
+  // Reject non-image payload
+  const resBad = await store.updateProfile('u1', { name: 'User One', avatar: '🦁', customPhoto: 'javascript:alert(1)' });
+  assert.strictEqual(resBad.customPhoto, validImg, 'Invalid customPhoto must be ignored');
+
+  // Clear customPhoto when null passed
+  const resClear = await store.updateProfile('u1', { name: 'User One', avatar: '🦁', customPhoto: null });
+  assert.strictEqual(resClear.customPhoto, null);
+});

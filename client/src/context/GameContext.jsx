@@ -266,9 +266,9 @@ export const SocketProvider = ({ children }) => {
     setMuted(isMuted);
   };
 
-  const updateProfile = (name, avatar) => {
+  const updateProfile = (name, avatar, customPhoto) => {
     if (socket && userRef.current) {
-      socket.emit('user:update_profile', { name, avatar });
+      socket.emit('user:update_profile', { name, avatar, customPhoto });
     }
   };
 

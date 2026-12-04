@@ -139,7 +139,16 @@ export const Seat = ({
               : 'border-slate-600'
           }`}
         >
-          {player.avatar}
+          {player.customPhoto ? (
+            <img
+              src={player.customPhoto}
+              alt={player.name}
+              className="w-full h-full object-cover rounded-full"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            player.avatar
+          )}
 
           {/* Active Turn Seconds Badge */}
           {isCurrentTurn && turnTimeRemaining > 0 && (

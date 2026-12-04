@@ -62,6 +62,7 @@ export function registerSocketHandlers(io, roomManager) {
       name: u.name,
       avatar: u.avatar,
       photoURL: u.photoURL || null,
+      customPhoto: u.customPhoto || null,
       chips: u.chips ?? 0,
       isAdmin: isAdminEmail(u.email),
       isOnline: (onlineUsers.get(u.uid) || 0) > 0,
@@ -97,11 +98,15 @@ export function registerSocketHandlers(io, roomManager) {
       if (profile) socket.emit('auth:profile', profile);
     });
 
-    socket.on('user:update_profile', async ({ name, avatar }) => {
-      const updated = await userStore.updateProfile(uid, { name, avatar });
+    socket.on('user:update_profile', async ({ name, avatar, customPhoto }) => {
+      const updated = await userStore.updateProfile(uid, { name, avatar, customPhoto });
       if (!updated) return;
       io.to(`user:${uid}`).emit('auth:profile', updated);
-      roomManager.syncUserProfileInRooms(uid, { name: updated.name, avatar: updated.avatar });
+      roomManager.syncUserProfileInRooms(uid, {
+        name: updated.name,
+        avatar: updated.avatar,
+        customPhoto: updated.customPhoto || null
+      });
     });
 
     socket.on('user:claim_topup', async () => {
@@ -132,6 +137,7 @@ export function registerSocketHandlers(io, roomManager) {
           name: profile.name,
           avatar: profile.avatar,
           photoURL: profile.photoURL,
+          customPhoto: profile.customPhoto || null,
           chips: profile.chips,
           socketId: socket.id
         });
@@ -167,6 +173,7 @@ export function registerSocketHandlers(io, roomManager) {
           name: profile.name,
           avatar: profile.avatar,
           photoURL: profile.photoURL,
+          customPhoto: profile.customPhoto || null,
           chips: profile.chips,
           socketId: socket.id
         });
@@ -381,6 +388,7 @@ export function registerSocketHandlers(io, roomManager) {
           name: u.name,
           avatar: u.avatar,
           photoURL: u.photoURL || null,
+          customPhoto: u.customPhoto || null,
           chips: u.chips ?? 0,
           isOnline: (onlineUsers.get(u.uid) || 0) > 0,
           inRoomId: roomManager.getUserRoomId(u.uid),
@@ -419,7 +427,7 @@ export function registerSocketHandlers(io, roomManager) {
         fromUid: uid,
         fromName: requester.name,
         fromAvatar: requester.avatar,
-        fromPhotoURL: requester.photoURL || null,
+        fromPhotoURL: requester.customPhoto || requester.photoURL || null,
         toUid: targetUid,
         toName: target.name,
         amount: num,

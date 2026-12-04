@@ -69,11 +69,12 @@ export class GameRoom {
     return true;
   }
 
-  updatePlayerProfile(playerId, { name, avatar }) {
+  updatePlayerProfile(playerId, { name, avatar, customPhoto }) {
     const player = this.getPlayer(playerId);
     if (!player) return false;
     if (name) player.name = name;
     if (avatar) player.avatar = avatar;
+    if (customPhoto !== undefined) player.customPhoto = customPhoto;
     return true;
   }
 
@@ -104,6 +105,7 @@ export class GameRoom {
       name: player.name,
       avatar: player.avatar || '🃏',
       photoURL: player.photoURL || null,
+      customPhoto: player.customPhoto || null,
       chips: player.chips ?? this.config.startingChips,
       seatIndex,
       isReady: false,
@@ -815,6 +817,7 @@ export class GameRoom {
           name: p.name,
           avatar: p.avatar,
           photoURL: p.photoURL || null,
+          customPhoto: p.customPhoto || null,
           chips: p.chips,
           seatIndex: p.seatIndex,
           isReady: p.isReady,

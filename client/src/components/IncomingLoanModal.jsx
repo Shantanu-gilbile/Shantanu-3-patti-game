@@ -25,7 +25,16 @@ export const IncomingLoanModal = () => {
         </h4>
 
         <div className="flex items-center justify-center gap-2 my-3 bg-slate-800/70 p-2.5 rounded-2xl border border-slate-700/70">
-          <span className="text-2xl">{req.fromAvatar || '🃏'}</span>
+          {req.fromPhotoURL ? (
+            <img
+              src={req.fromPhotoURL}
+              alt={req.fromName}
+              className="w-9 h-9 rounded-full object-cover border border-amber-400/50 shrink-0"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <span className="text-2xl">{req.fromAvatar || '🃏'}</span>
+          )}
           <div className="text-left">
             <div className="text-sm font-bold text-white">{req.fromName}</div>
             <div className="text-xs text-slate-300">

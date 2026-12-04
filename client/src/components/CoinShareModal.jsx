@@ -143,8 +143,17 @@ export const CoinShareModal = ({ isOpen, onClose }) => {
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-slate-900 border border-slate-600 flex items-center justify-center text-xl shrink-0">
-                      {p.avatar}
+                    <div className="w-9 h-9 rounded-full bg-slate-900 border border-slate-600 flex items-center justify-center text-xl shrink-0 overflow-hidden">
+                      {p.customPhoto ? (
+                        <img
+                          src={p.customPhoto}
+                          alt={p.name}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        p.avatar
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
