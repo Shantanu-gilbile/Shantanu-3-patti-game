@@ -100,23 +100,37 @@ test('GameRoom excludes players joining mid-round until the next round starts', 
   room.clearTimers();
 });
 
-test('GameRoom supports adding/removing computer bots and solo play against bots', () => {
+test('GameRoom supports adding/removing computer bots in practice mode without changing real chips', () => {
   const room = new GameRoom('BOT01', 'Solo Bot Room', true, { bootAmount: 100, startingChips: 10000 });
-  room.addPlayer({ id: 'human_1', name: 'Shantanu', chips: 10000, socketId: 's1' });
+  let realBalanceWrites = 0;
+  room.setChipsChangeCallback(() => {
+    realBalanceWrites += 1;
+  });
+
+  room.addPlayer({ id: 'human_1', name: 'Shantanu', chips: 5000, socketId: 's1' });
 
   const botRes = room.addBot();
   assert.strictEqual(botRes.success, true);
   assert.strictEqual(botRes.player.isBot, true);
   assert.strictEqual(botRes.player.isReady, true);
+  assert.strictEqual(room.isPracticeMode(), true);
   assert.strictEqual(room.hostId, 'human_1');
+  // In practice mode, human plays with practice chips without touching real balance
+  assert.strictEqual(room.getPlayer('human_1').chips, 10000);
 
   const started = room.startRound();
   assert.strictEqual(started, true);
   assert.strictEqual(room.roundState, 'PLAYING');
   assert.strictEqual(botRes.player.cards.length, 3);
 
+  // Betting & packing in bot mode must never trigger real balance persistence
+  const turnId = room.players[room.currentTurnIndex].id;
+  room.playerBet(turnId, 100);
+  assert.strictEqual(realBalanceWrites, 0, 'Real coin balance must not be updated in bot practice mode');
+
   // Bot cards remain hidden to human until showdown
   const humanView = room.getPublicState('human_1');
+  assert.strictEqual(humanView.isPracticeMode, true);
   const botPublic = humanView.players.find(p => p.id === botRes.player.id);
   assert.deepStrictEqual(botPublic.cards, ['?', '?', '?']);
 
@@ -133,5 +147,6 @@ test('GameRoom supports adding/removing computer bots and solo play against bots
 
   const remRes = room.removeBot();
   assert.strictEqual(remRes.success, true);
+  assert.strictEqual(room.isPracticeMode(), false);
   assert.strictEqual(room.players.length, 1);
 });

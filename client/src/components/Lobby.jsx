@@ -402,7 +402,7 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
               <div>
                 <h3 className="text-sm font-bold text-emerald-300">Play vs Computer Bots</h3>
                 <p className="text-xs text-slate-400">
-                  No friends online? Start an instant solo table against smart AI bots!
+                  Practice mode with smart AI bots — your real coin balance is never deducted or added!
                 </p>
               </div>
             </div>

@@ -60,9 +60,14 @@ export class GameRoom {
   }
 
   notifyChipsChanged(player) {
-    if (this.chipsChangeCallback && player) {
+    if (this.isPracticeMode()) return;
+    if (this.chipsChangeCallback && player && !player.isBot) {
       this.chipsChangeCallback(player.id, player.chips);
     }
+  }
+
+  isPracticeMode() {
+    return this.players.some((p) => p.isBot);
   }
 
   setPlayerChips(playerId, newChips) {
@@ -110,7 +115,9 @@ export class GameRoom {
       photoURL: player.photoURL || null,
       customPhoto: player.customPhoto || null,
       isBot: Boolean(player.isBot),
-      chips: player.chips ?? this.config.startingChips,
+      chips: this.isPracticeMode()
+        ? this.config.startingChips
+        : (player.chips ?? this.config.startingChips),
       seatIndex,
       isReady: Boolean(player.isBot || player.isReady),
       isConnected: true,
@@ -202,12 +209,20 @@ export class GameRoom {
     if (this.players.length >= this.config.maxPlayers) {
       return { success: false, reason: 'Table is already full' };
     }
+    const wasPractice = this.isPracticeMode();
     const bot = createBotProfile(this.players);
-    return this.addPlayer({
+    const res = this.addPlayer({
       ...bot,
       chips: this.config.startingChips,
       socketId: null
     });
+    // When entering Practice Mode with bots, give seated players fresh practice chips without touching real balances
+    if (res.success && !wasPractice) {
+      this.players.forEach((p) => {
+        p.chips = this.config.startingChips;
+      });
+    }
+    return res;
   }
 
   removeBot() {
@@ -345,7 +360,7 @@ export class GameRoom {
       p.wonAmount = 0;
       p.netGain = 0;
       p.isSpectating = false;
-      if (p.isBot && p.chips < this.config.bootAmount) {
+      if ((p.isBot || this.isPracticeMode()) && p.chips < this.config.bootAmount) {
         p.chips = this.config.startingChips;
       }
       if (p.chips >= this.config.bootAmount && p.isConnected) {
@@ -870,7 +885,7 @@ export class GameRoom {
     this.nextRoundTimer = setTimeout(() => {
       // Auto-start next round if >= 2 players (at least 1 human) have sufficient chips
       this.players.forEach((p) => {
-        if (p.isBot && p.chips < this.config.bootAmount) {
+        if ((p.isBot || this.isPracticeMode()) && p.chips < this.config.bootAmount) {
           p.chips = this.config.startingChips;
         }
       });
@@ -914,6 +929,7 @@ export class GameRoom {
       roomId: this.id,
       roomName: this.name,
       isPrivate: this.isPrivate,
+      isPracticeMode: this.isPracticeMode(),
       roundState: this.roundState,
       roundNumber: this.roundNumber,
       pot: this.pot,

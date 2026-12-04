@@ -32,7 +32,7 @@ export class RoomManager {
       this.broadcastRoom(rId, eventName);
     });
     room.setChipsChangeCallback((playerId, newChips) => {
-      if (String(playerId).startsWith('bot_')) return;
+      if (String(playerId).startsWith('bot_') || room.isPracticeMode()) return;
       userStore.setChips(playerId, newChips).then((updated) => {
         if (updated) {
           this.io.to(`user:${playerId}`).emit('auth:profile', updated);
@@ -131,7 +131,7 @@ export class RoomManager {
     const roomId = this.playerToRoom.get(uid);
     if (!roomId) return;
     const room = this.getRoom(roomId);
-    if (!room) return;
+    if (!room || room.isPracticeMode()) return;
     if (room.setPlayerChips(uid, newChips)) {
       this.broadcastRoom(room.id, 'game:state');
     }

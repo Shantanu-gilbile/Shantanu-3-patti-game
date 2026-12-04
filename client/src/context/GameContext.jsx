@@ -149,7 +149,7 @@ export const SocketProvider = ({ children }) => {
           }
           prevRoundRef.current = state.roundState;
 
-          if (currentUser) {
+          if (currentUser && !state.isPracticeMode) {
             const self = state.players.find(p => p.id === currentUser.id);
             if (self) {
               setUser((u) => (u ? { ...u, chips: self.chips } : u));
@@ -282,6 +282,7 @@ export const SocketProvider = ({ children }) => {
     if (socket && userRef.current) {
       socket.emit('room:leave');
       socket.emit('lobby:get_rooms');
+      socket.emit('user:get_profile');
     }
     setGameState(null);
     setChatMessages([]);

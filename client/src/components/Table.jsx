@@ -482,6 +482,12 @@ export const Table = ({ onLeaveRoom }) => {
             : `ROUND ${gameState.roundNumber}`}
         </span>
 
+        {gameState.isPracticeMode && (
+          <span className="text-[10px] font-bold uppercase tracking-wide bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-full">
+            🤖 Practice Mode (Real coins unchanged)
+          </span>
+        )}
+
         {gameState.lastAction && !isDealing && (
           <div className="bg-slate-950/90 border border-slate-700/80 px-3 py-1 rounded-full text-[11px] text-slate-200 max-w-[280px] truncate shadow">
             {gameState.lastAction.message}

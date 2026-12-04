@@ -174,7 +174,7 @@ export function registerSocketHandlers(io, roomManager) {
       io.emit('lobby:room_list', roomManager.getPublicRooms());
     });
 
-    socket.on('room:remove_bot', ({ roomId }) => {
+    socket.on('room:remove_bot', async ({ roomId }) => {
       const room = roomManager.getRoom(roomId);
       if (!room) return;
       if (room.hostId !== uid) {
@@ -183,6 +183,17 @@ export function registerSocketHandlers(io, roomManager) {
       const res = room.removeBot();
       if (!res.success) {
         return socket.emit('game:error', { message: res.reason });
+      }
+      // If all bots were removed, restore humans' real balances from userStore
+      if (!room.isPracticeMode()) {
+        for (const p of room.players) {
+          if (!p.isBot) {
+            const realUser = await userStore.getUser(p.id);
+            if (realUser) {
+              room.setPlayerChips(p.id, realUser.chips);
+            }
+          }
+        }
       }
       roomManager.broadcastRoom(room.id, 'game:state');
       io.emit('lobby:room_list', roomManager.getPublicRooms());
