@@ -157,6 +157,34 @@ export class UserStore {
     return this.setChips(uid, targetChips);
   }
 
+  async transferChips(fromUid, toUid, amount) {
+    const num = Math.floor(Number(amount));
+    if (!fromUid || !toUid || fromUid === toUid) {
+      return { success: false, reason: 'Invalid transfer accounts.' };
+    }
+    if (!Number.isFinite(num) || num <= 0) {
+      return { success: false, reason: 'Amount must be greater than 0.' };
+    }
+
+    const sender = await this.getUser(fromUid);
+    const receiver = await this.getUser(toUid);
+    if (!sender || !receiver) {
+      return { success: false, reason: 'Player account not found.' };
+    }
+    if ((sender.chips || 0) < num) {
+      return { success: false, reason: 'Insufficient coins to complete this transfer.' };
+    }
+
+    const updatedSender = await this.setChips(fromUid, sender.chips - num);
+    const updatedReceiver = await this.setChips(toUid, (receiver.chips || 0) + num);
+    return {
+      success: true,
+      amount: num,
+      sender: updatedSender,
+      receiver: updatedReceiver
+    };
+  }
+
   async claimDailyTopup(uid) {
     const user = await this.getUser(uid);
     if (!user) return { success: false, reason: 'User not found' };

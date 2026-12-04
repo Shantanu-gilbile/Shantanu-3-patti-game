@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import { AVATARS } from '../utils/userStorage';
 import { AdminCoinsModal } from './AdminCoinsModal';
-import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins } from 'lucide-react';
+import { CoinShareModal } from './CoinShareModal';
+import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight } from 'lucide-react';
 
 export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   const {
@@ -24,6 +25,7 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showLoanModal, setShowLoanModal] = useState(false);
 
   // New room settings
   const [tableName, setTableName] = useState(`${user.name}'s Table`);
@@ -69,6 +71,13 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
       <div className="w-full max-w-4xl bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2 mb-6 text-center text-xs text-amber-300 font-medium flex flex-wrap items-center justify-between gap-2">
         <span>🎮 FOR ENTERTAINMENT ONLY — Virtual chips only.</span>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowLoanModal(true)}
+            className="flex items-center gap-1 bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-bold px-2.5 py-1 rounded-lg text-xs transition active:scale-95 shadow"
+            title="Request Coins from a Player"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" /> Loan / Request
+          </button>
           {user.isAdmin && (
             <button
               onClick={() => setShowAdminModal(true)}
@@ -393,6 +402,12 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
           onClose={() => setShowAdminModal(false)}
         />
       )}
+
+      {/* Peer-to-Peer Coin Loan Request Modal */}
+      <CoinShareModal
+        isOpen={showLoanModal}
+        onClose={() => setShowLoanModal(false)}
+      />
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { verifyFirebaseToken, isAdminEmail } from './firebaseAuth.js';
 import { userStore } from './userStore.js';
 
@@ -35,6 +36,7 @@ export class RateLimiter {
 export function registerSocketHandlers(io, roomManager) {
   const rateLimiter = new RateLimiter(20, 1000);
   const onlineUsers = new Map(); // uid -> count of active sockets
+  const pendingLoanRequests = new Map(); // requestId -> { id, fromUid, ... }
 
   // Authenticate every socket connection via Firebase Google ID token
   io.use(async (socket, next) => {
@@ -365,6 +367,131 @@ export function registerSocketHandlers(io, roomManager) {
       socket.emit('admin:users_list', list);
       socket.emit('admin:action_success', {
         message: `Updated ${updated.name}'s balance to 🪙 ${updated.chips.toLocaleString()}`
+      });
+    });
+
+    // 7b. Player-to-Player Coin Share / Loan Request
+    socket.on('loan:get_players', async () => {
+      const allUsers = await userStore.listAllUsers();
+      const myRoomId = roomManager.getUserRoomId(uid);
+      const list = allUsers
+        .filter((u) => u.uid !== uid)
+        .map((u) => ({
+          uid: u.uid,
+          name: u.name,
+          avatar: u.avatar,
+          photoURL: u.photoURL || null,
+          chips: u.chips ?? 0,
+          isOnline: (onlineUsers.get(u.uid) || 0) > 0,
+          inRoomId: roomManager.getUserRoomId(u.uid),
+          inSameRoom: Boolean(myRoomId && roomManager.getUserRoomId(u.uid) === myRoomId)
+        }))
+        .sort((a, b) => Number(b.inSameRoom) - Number(a.inSameRoom) || Number(b.isOnline) - Number(a.isOnline));
+
+      socket.emit('loan:players_list', list);
+    });
+
+    socket.on('loan:request', async ({ targetUid, amount }) => {
+      const num = Math.floor(Number(amount));
+      if (!targetUid || targetUid === uid) {
+        return socket.emit('game:error', { message: 'Please select another player to request coins from.' });
+      }
+      if (!Number.isFinite(num) || num <= 0) {
+        return socket.emit('game:error', { message: 'Please enter a valid coin amount.' });
+      }
+      if ((onlineUsers.get(targetUid) || 0) <= 0) {
+        return socket.emit('game:error', { message: 'That player is currently offline.' });
+      }
+
+      const requester = await userStore.getUser(uid);
+      const target = await userStore.getUser(targetUid);
+      if (!requester || !target) {
+        return socket.emit('game:error', { message: 'Player account not found.' });
+      }
+      if ((target.chips || 0) < num) {
+        return socket.emit('game:error', {
+          message: `${target.name} only has 🪙 ${(target.chips || 0).toLocaleString()} coins available.`
+        });
+      }
+
+      const reqObj = {
+        id: crypto.randomUUID(),
+        fromUid: uid,
+        fromName: requester.name,
+        fromAvatar: requester.avatar,
+        fromPhotoURL: requester.photoURL || null,
+        toUid: targetUid,
+        toName: target.name,
+        amount: num,
+        createdAt: Date.now()
+      };
+
+      pendingLoanRequests.set(reqObj.id, reqObj);
+      setTimeout(() => {
+        if (pendingLoanRequests.has(reqObj.id)) {
+          pendingLoanRequests.delete(reqObj.id);
+          io.to(`user:${targetUid}`).emit('loan:request_closed', { requestId: reqObj.id });
+        }
+      }, 120000);
+
+      io.to(`user:${targetUid}`).emit('loan:incoming_request', reqObj);
+      socket.emit('loan:request_sent', {
+        requestId: reqObj.id,
+        message: `Requested 🪙 ${num.toLocaleString()} coins from ${target.name}.`
+      });
+    });
+
+    socket.on('loan:respond', async ({ requestId, accepted }) => {
+      const reqObj = pendingLoanRequests.get(requestId);
+      if (!reqObj || reqObj.toUid !== uid) {
+        return socket.emit('game:error', { message: 'Coin request has expired or was already handled.' });
+      }
+
+      // Remove immediately to prevent duplicate processing
+      pendingLoanRequests.delete(requestId);
+      io.to(`user:${uid}`).emit('loan:request_closed', { requestId });
+
+      if (!accepted) {
+        io.to(`user:${reqObj.fromUid}`).emit('loan:resolved', {
+          accepted: false,
+          type: 'declined',
+          requestId,
+          message: `${reqObj.toName} declined your 🪙 ${reqObj.amount.toLocaleString()} coin request.`
+        });
+        return;
+      }
+
+      const res = await userStore.transferChips(uid, reqObj.fromUid, reqObj.amount);
+      if (!res.success) {
+        socket.emit('game:error', { message: res.reason });
+        io.to(`user:${reqObj.fromUid}`).emit('loan:resolved', {
+          accepted: false,
+          type: 'failed',
+          requestId,
+          message: `${reqObj.toName} did not have enough coins to send 🪙 ${reqObj.amount.toLocaleString()}.`
+        });
+        return;
+      }
+
+      // Sync both users' chips across all rooms and open tabs
+      roomManager.syncUserChipsInRooms(uid, res.sender.chips);
+      roomManager.syncUserChipsInRooms(reqObj.fromUid, res.receiver.chips);
+      io.to(`user:${uid}`).emit('auth:profile', res.sender);
+      io.to(`user:${reqObj.fromUid}`).emit('auth:profile', res.receiver);
+
+      io.to(`user:${reqObj.fromUid}`).emit('loan:resolved', {
+        accepted: true,
+        type: 'received',
+        requestId,
+        amount: reqObj.amount,
+        message: `${res.sender.name} sent you 🪙 ${reqObj.amount.toLocaleString()} coins!`
+      });
+      io.to(`user:${uid}`).emit('loan:resolved', {
+        accepted: true,
+        type: 'sent',
+        requestId,
+        amount: reqObj.amount,
+        message: `You sent 🪙 ${reqObj.amount.toLocaleString()} coins to ${res.receiver.name}.`
       });
     });
 

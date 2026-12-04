@@ -7,6 +7,7 @@ import { ChatBox } from './ChatBox';
 import { HandRankingsPanel } from './HandRankingsPanel';
 import { HowToPlayModal } from './HowToPlayModal';
 import { AdminCoinsModal } from './AdminCoinsModal';
+import { CoinShareModal } from './CoinShareModal';
 import { getSeatLayout } from '../utils/seatLayout';
 import confetti from 'canvas-confetti';
 import {
@@ -21,7 +22,8 @@ import {
   Coins,
   RotateCcw,
   BookOpen,
-  Shield
+  Shield,
+  ArrowLeftRight
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
@@ -44,6 +46,7 @@ export const Table = ({ onLeaveRoom }) => {
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showRestartModal, setShowRestartModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showLoanModal, setShowLoanModal] = useState(false);
   const [localTurnTime, setLocalTurnTime] = useState(30);
   const [cardsHidden, setCardsHidden] = useState(false);
   const [isDealing, setIsDealing] = useState(false);
@@ -340,6 +343,16 @@ export const Table = ({ onLeaveRoom }) => {
 
         {/* Header Right Controls */}
         <div className="flex items-center gap-2">
+          {/* Player-to-Player Coin Loan Request */}
+          <button
+            onClick={() => setShowLoanModal(true)}
+            className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-2 rounded-xl border border-emerald-500/30 transition active:scale-95"
+            title="Request Coin Loan from Player"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Loan</span>
+          </button>
+
           {/* Admin Manage Coins Button */}
           {user.isAdmin && (
             <button
@@ -752,6 +765,12 @@ export const Table = ({ onLeaveRoom }) => {
           onClose={() => setShowAdminModal(false)}
         />
       )}
+
+      {/* Peer-to-Peer Coin Loan Request Modal */}
+      <CoinShareModal
+        isOpen={showLoanModal}
+        onClose={() => setShowLoanModal(false)}
+      />
 
       {/* Hand Rankings Rules Modal (with visual card chart) */}
       {showHandRanksModal && (

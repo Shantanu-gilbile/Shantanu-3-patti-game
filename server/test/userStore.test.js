@@ -40,3 +40,28 @@ test('UserStore initializes new users with 10,000 default coins and supports adm
   const setRes = await store.adjustChips('uid_player_1', 25000, 'set');
   assert.strictEqual(setRes.chips, 25000);
 });
+
+test('UserStore transferChips deducts from lender and adds to requester atomically', async () => {
+  const store = new UserStore();
+  store.loaded = true;
+  store.saveLocal = () => {};
+
+  await store.getOrCreateUser({ uid: 'lender', email: 'lender@gmail.com', name: 'Lender' });
+  await store.getOrCreateUser({ uid: 'borrower', email: 'borrower@gmail.com', name: 'Borrower' });
+
+  // Valid transfer of 3,500
+  const res = await store.transferChips('lender', 'borrower', 3500);
+  assert.strictEqual(res.success, true);
+  assert.strictEqual(res.sender.chips, 6500);
+  assert.strictEqual(res.receiver.chips, 13500);
+
+  // Reject transfer exceeding lender balance
+  const failRes = await store.transferChips('lender', 'borrower', 9000);
+  assert.strictEqual(failRes.success, false);
+  assert.strictEqual((await store.getUser('lender')).chips, 6500);
+  assert.strictEqual((await store.getUser('borrower')).chips, 13500);
+
+  // Reject self transfer
+  const selfRes = await store.transferChips('lender', 'lender', 100);
+  assert.strictEqual(selfRes.success, false);
+});

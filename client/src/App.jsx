@@ -3,6 +3,7 @@ import { useGame } from './context/GameContext';
 import { Lobby } from './components/Lobby';
 import { Table } from './components/Table';
 import { LoginScreen } from './components/LoginScreen';
+import { IncomingLoanModal } from './components/IncomingLoanModal';
 
 function App() {
   const {
@@ -92,6 +93,7 @@ function App() {
       ) : (
         <Lobby onJoinRoom={handleJoinRoom} onCreateRoom={handleCreateRoom} />
       )}
+      <IncomingLoanModal />
     </div>
   );
 }

@@ -20,6 +20,9 @@ export const SocketProvider = ({ children }) => {
   const [noticeMessage, setNoticeMessage] = useState(null);
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminMessage, setAdminMessage] = useState(null);
+  const [loanPlayers, setLoanPlayers] = useState([]);
+  const [incomingLoanRequests, setIncomingLoanRequests] = useState([]);
+  const [loanStatusMessage, setLoanStatusMessage] = useState(null);
   const [muted, setMuted] = useState(false);
 
   const prevTurnRef = useRef(null);
@@ -190,6 +193,41 @@ export const SocketProvider = ({ children }) => {
           setTimeout(() => setNoticeMessage(null), 5000);
         });
 
+        s.on('loan:players_list', (list) => {
+          setLoanPlayers(list || []);
+        });
+
+        s.on('loan:incoming_request', (reqObj) => {
+          sounds.playTurnAlert();
+          setIncomingLoanRequests((prev) =>
+            prev.some((r) => r.id === reqObj.id) ? prev : [...prev, reqObj]
+          );
+        });
+
+        s.on('loan:request_closed', ({ requestId }) => {
+          setIncomingLoanRequests((prev) => prev.filter((r) => r.id !== requestId));
+        });
+
+        s.on('loan:request_sent', (data) => {
+          setLoanStatusMessage(data.message);
+          setTimeout(() => setLoanStatusMessage(null), 3500);
+        });
+
+        s.on('loan:resolved', (data) => {
+          if (data.accepted) {
+            if (data.type === 'received') {
+              sounds.playWin();
+            } else {
+              sounds.playChip();
+            }
+            setNoticeMessage(data.message);
+            setTimeout(() => setNoticeMessage(null), 5000);
+          } else {
+            setErrorMessage(data.message);
+            setTimeout(() => setErrorMessage(null), 4000);
+          }
+        });
+
         s.on('room:kicked', (data) => {
           alert(data.message || 'You were kicked from the room.');
           setGameState(null);
@@ -252,7 +290,29 @@ export const SocketProvider = ({ children }) => {
 
   const signOut = async () => {
     leaveRoom();
+    setLoanPlayers([]);
+    setIncomingLoanRequests([]);
+    setLoanStatusMessage(null);
     await signOutUser();
+  };
+
+  const fetchLoanPlayers = () => {
+    if (socket && userRef.current) {
+      socket.emit('loan:get_players');
+    }
+  };
+
+  const requestLoanCoins = (targetUid, amount) => {
+    if (socket && userRef.current) {
+      socket.emit('loan:request', { targetUid, amount: Number(amount) });
+    }
+  };
+
+  const respondLoanRequest = (requestId, accepted) => {
+    if (socket && userRef.current) {
+      socket.emit('loan:respond', { requestId, accepted });
+    }
+    setIncomingLoanRequests((prev) => prev.filter((r) => r.id !== requestId));
   };
 
   return (
@@ -267,6 +327,9 @@ export const SocketProvider = ({ children }) => {
       claimDailyTopup,
       leaveRoom,
       signOut,
+      fetchLoanPlayers,
+      requestLoanCoins,
+      respondLoanRequest,
       gameState,
       publicRooms,
       chatMessages,
@@ -275,6 +338,9 @@ export const SocketProvider = ({ children }) => {
       noticeMessage,
       adminUsers,
       adminMessage,
+      loanPlayers,
+      incomingLoanRequests,
+      loanStatusMessage,
       muted,
       toggleSound
     }}>
