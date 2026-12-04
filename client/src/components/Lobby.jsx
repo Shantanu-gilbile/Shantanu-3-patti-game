@@ -3,7 +3,7 @@ import { useGame } from '../context/GameContext';
 import { AVATARS } from '../utils/userStorage';
 import { AdminCoinsModal } from './AdminCoinsModal';
 import { CoinShareModal } from './CoinShareModal';
-import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight, Camera, Trash2 } from 'lucide-react';
+import { Plus, Users, Lock, Unlock, Play, RefreshCw, Volume2, VolumeX, Gift, CheckCircle2, AlertCircle, Shield, LogOut, Coins, ArrowLeftRight, Camera, Trash2, Bot } from 'lucide-react';
 
 function resizeImageToDataUrl(file, size = 160, quality = 0.82) {
   return new Promise((resolve, reject) => {
@@ -62,6 +62,8 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
   const [isPrivate, setIsPrivate] = useState(false);
   const [bootAmount, setBootAmount] = useState(100);
   const [potLimit, setPotLimit] = useState(50000);
+  const [botCount, setBotCount] = useState(0);
+  const [quickBotCount, setQuickBotCount] = useState(3);
 
   useEffect(() => {
     setName(user.name);
@@ -107,9 +109,23 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
       config: {
         bootAmount: Number(bootAmount),
         potLimit: Number(potLimit)
-      }
+      },
+      botCount: Number(botCount)
     });
     setShowCreateModal(false);
+  };
+
+  const handleQuickPlayBot = () => {
+    onCreateRoom({
+      name: `${user.name} vs Bots`,
+      isPrivate: true,
+      config: {
+        bootAmount: 100,
+        potLimit: 50000
+      },
+      botCount: Number(quickBotCount),
+      autoStart: true
+    });
   };
 
   return (
@@ -377,6 +393,40 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
             </button>
           </div>
 
+          {/* Solo Play vs Computer Bots Card */}
+          <div className="bg-gradient-to-r from-slate-900/90 via-emerald-950/30 to-slate-900/90 backdrop-blur-md border border-emerald-500/30 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-center sm:text-left">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
+                <Bot className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-emerald-300">Play vs Computer Bots</h3>
+                <p className="text-xs text-slate-400">
+                  No friends online? Start an instant solo table against smart AI bots!
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-center">
+              <select
+                value={quickBotCount}
+                onChange={(e) => setQuickBotCount(Number(e.target.value))}
+                className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
+              >
+                <option value={1}>1 Bot (1v1)</option>
+                <option value={2}>2 Bots</option>
+                <option value={3}>3 Bots (4-corner)</option>
+                <option value={5}>5 Bots (Full Table)</option>
+              </select>
+              <button
+                onClick={handleQuickPlayBot}
+                className="bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 px-4 py-2 rounded-xl font-bold text-xs shadow-lg flex items-center gap-1.5 transition active:scale-95 whitespace-nowrap"
+              >
+                <Play className="w-3.5 h-3.5" /> Play Now
+              </button>
+            </div>
+          </div>
+
           {/* Public Tables List */}
           <div className="bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-3xl p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -479,6 +529,21 @@ export const Lobby = ({ onJoinRoom, onCreateRoom }) => {
                     <option value={100000}>100,000</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Computer Bots (Optional):</label>
+                <select
+                  value={botCount}
+                  onChange={(e) => setBotCount(Number(e.target.value))}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-400"
+                >
+                  <option value={0}>0 Bots (Humans Only)</option>
+                  <option value={1}>1 Bot</option>
+                  <option value={2}>2 Bots</option>
+                  <option value={3}>3 Bots</option>
+                  <option value={5}>5 Bots</option>
+                </select>
               </div>
 
               <div className="flex items-center gap-3 pt-2">

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { createDeck, evaluateHand, compareHands, determineWinners } from '../../shared/handEvaluator.js';
 import { DEFAULT_CONFIG, getValidBetRange, calculateNewStake } from '../../shared/bettingRules.js';
+import { createBotProfile, decideBotMove, decideBotSideShowAccept } from './botPlayer.js';
 
 /**
  * Cryptographically secure Fisher-Yates deck shuffle using crypto.randomInt
@@ -43,6 +44,8 @@ export class GameRoom {
     this.turnTimeRemaining = 0;
     this.turnInterval = null;
     this.nextRoundTimer = null;
+    this.botActionTimer = null;
+    this.botSeeTimer = null;
     this.disconnectTimers = new Map(); // playerId -> timer
     this.broadcastCallback = null;
     this.chipsChangeCallback = null;
@@ -106,11 +109,12 @@ export class GameRoom {
       avatar: player.avatar || '🃏',
       photoURL: player.photoURL || null,
       customPhoto: player.customPhoto || null,
+      isBot: Boolean(player.isBot),
       chips: player.chips ?? this.config.startingChips,
       seatIndex,
-      isReady: false,
+      isReady: Boolean(player.isBot || player.isReady),
       isConnected: true,
-      socketId: player.socketId,
+      socketId: player.socketId || null,
       // Round-specific properties (if joining mid-round, sit out until next round)
       cards: [],
       isBlind: true,
@@ -125,7 +129,9 @@ export class GameRoom {
       netGain: 0
     };
 
-    if (this.players.length === 0) {
+    if (this.players.length === 0 && !newPlayer.isBot) {
+      this.hostId = newPlayer.id;
+    } else if (!this.hostId && !newPlayer.isBot) {
       this.hostId = newPlayer.id;
     }
 
@@ -149,6 +155,9 @@ export class GameRoom {
     if (idx === -1) return null;
 
     const removed = this.players.splice(idx, 1)[0];
+    if (idx < this.currentTurnIndex) {
+      this.currentTurnIndex -= 1;
+    }
 
     // Clear any disconnect timer
     if (this.disconnectTimers.has(playerId)) {
@@ -156,9 +165,17 @@ export class GameRoom {
       this.disconnectTimers.delete(playerId);
     }
 
-    // If host leaves, assign to next player
+    const hasHuman = this.players.some((p) => !p.isBot);
+    if (!hasHuman) {
+      this.roundState = 'WAITING';
+      this.clearTimers();
+      return removed;
+    }
+
+    // If host leaves, assign to next human player if available
     if (this.hostId === playerId && this.players.length > 0) {
-      this.hostId = this.players[0].id;
+      const nextHuman = this.players.find((p) => !p.isBot);
+      this.hostId = nextHuman ? nextHuman.id : this.players[0].id;
     }
 
     if (this.players.length > 0) {
@@ -181,6 +198,28 @@ export class GameRoom {
     return removed;
   }
 
+  addBot() {
+    if (this.players.length >= this.config.maxPlayers) {
+      return { success: false, reason: 'Table is already full' };
+    }
+    const bot = createBotProfile(this.players);
+    return this.addPlayer({
+      ...bot,
+      chips: this.config.startingChips,
+      socketId: null
+    });
+  }
+
+  removeBot() {
+    const bots = this.players.filter((p) => p.isBot);
+    if (bots.length === 0) {
+      return { success: false, reason: 'No bots at the table' };
+    }
+    const lastBot = bots[bots.length - 1];
+    this.removePlayer(lastBot.id);
+    return { success: true, removedBot: lastBot };
+  }
+
   restartGame(resetChips = false) {
     this.clearTimers();
     this.roundState = 'WAITING';
@@ -195,7 +234,7 @@ export class GameRoom {
 
     this.players.forEach((p) => {
       p.cards = [];
-      p.isReady = false;
+      p.isReady = Boolean(p.isBot);
       p.isBlind = true;
       p.hasSeenCards = false;
       p.isPacked = false;
@@ -306,6 +345,9 @@ export class GameRoom {
       p.wonAmount = 0;
       p.netGain = 0;
       p.isSpectating = false;
+      if (p.isBot && p.chips < this.config.bootAmount) {
+        p.chips = this.config.startingChips;
+      }
       if (p.chips >= this.config.bootAmount && p.isConnected) {
         p.isPacked = false;
         p.hasSeenCards = false;
@@ -351,13 +393,90 @@ export class GameRoom {
         this.handleAutoPack();
       }
     }, 1000);
+
+    this.scheduleBotTurnIfNeeded();
+  }
+
+  clearBotTimers() {
+    if (this.botActionTimer) {
+      clearTimeout(this.botActionTimer);
+      this.botActionTimer = null;
+    }
+    if (this.botSeeTimer) {
+      clearTimeout(this.botSeeTimer);
+      this.botSeeTimer = null;
+    }
   }
 
   clearTurnTimer() {
+    this.clearBotTimers();
     if (this.turnInterval) {
       clearInterval(this.turnInterval);
       this.turnInterval = null;
     }
+  }
+
+  scheduleBotTurnIfNeeded() {
+    this.clearBotTimers();
+    if (this.roundState !== 'PLAYING' || this.sideShowRequest) return;
+
+    const curPlayer = this.players[this.currentTurnIndex];
+    if (!curPlayer || !curPlayer.isBot || curPlayer.isPacked) return;
+
+    const activePlayers = this.getActivePlayers();
+    const isInitialRoundTurn = this.pot <= activePlayers.length * this.config.bootAmount;
+    const baseDelay = isInitialRoundTurn ? 2200 : 1000;
+    const jitter = Math.floor(Math.random() * 650);
+
+    this.botActionTimer = setTimeout(() => {
+      const bot = this.players[this.currentTurnIndex];
+      if (!bot || !bot.isBot || bot.id !== curPlayer.id || this.roundState !== 'PLAYING') {
+        return;
+      }
+
+      const executeMove = () => {
+        const currentBot = this.players[this.currentTurnIndex];
+        if (!currentBot || currentBot.id !== curPlayer.id || this.roundState !== 'PLAYING') {
+          return;
+        }
+        const move = decideBotMove(currentBot, {
+          currentStake: this.currentStake,
+          pot: this.pot,
+          config: this.config,
+          activeCount: this.getActivePlayers().length
+        });
+
+        if (move.action === 'show') {
+          const res = this.playerShow(currentBot.id);
+          if (!res.success) {
+            this.playerPack(currentBot.id, false);
+          } else {
+            this.emitState('game:state');
+          }
+          return;
+        }
+
+        if (move.action === 'bet') {
+          const res = this.playerBet(currentBot.id, move.amount);
+          if (res.success) {
+            this.emitState('game:state');
+            return;
+          }
+        }
+
+        this.playerPack(currentBot.id, false);
+        this.emitState('game:state');
+      };
+
+      // Decide if blind bot wants to see its cards first
+      if (bot.isBlind && (bot.blindTurnCount >= 1 || Math.random() < 0.65)) {
+        this.playerSeeCards(bot.id);
+        this.emitState('game:state');
+        this.botSeeTimer = setTimeout(executeMove, 750);
+      } else {
+        executeMove();
+      }
+    }, baseDelay + jitter);
   }
 
   clearTimers() {
@@ -543,6 +662,17 @@ export class GameRoom {
       targetId: prevPlayer.id,
       message: `${curPlayer.name} requested a Side Show from ${prevPlayer.name}!`
     };
+
+    if (prevPlayer.isBot) {
+      this.clearBotTimers();
+      this.botActionTimer = setTimeout(() => {
+        if (this.sideShowRequest?.toPlayerId === prevPlayer.id && this.roundState === 'PLAYING') {
+          const accept = decideBotSideShowAccept(prevPlayer);
+          this.respondSideShow(prevPlayer.id, accept);
+          this.emitState('game:state');
+        }
+      }, 1000);
+    }
 
     return { success: true, toPlayerId: prevPlayer.id };
   }
@@ -738,9 +868,15 @@ export class GameRoom {
   scheduleNextRound() {
     if (this.nextRoundTimer) clearTimeout(this.nextRoundTimer);
     this.nextRoundTimer = setTimeout(() => {
-      // Auto-start next round if >= 2 players have sufficient chips
+      // Auto-start next round if >= 2 players (at least 1 human) have sufficient chips
+      this.players.forEach((p) => {
+        if (p.isBot && p.chips < this.config.bootAmount) {
+          p.chips = this.config.startingChips;
+        }
+      });
       const eligible = this.players.filter(p => p.chips >= this.config.bootAmount && p.isConnected);
-      if (eligible.length >= this.config.minPlayers) {
+      const hasHuman = eligible.some(p => !p.isBot);
+      if (eligible.length >= this.config.minPlayers && hasHuman) {
         this.startRound();
         this.emitState('game:round_started');
       } else {
@@ -818,6 +954,7 @@ export class GameRoom {
           avatar: p.avatar,
           photoURL: p.photoURL || null,
           customPhoto: p.customPhoto || null,
+          isBot: Boolean(p.isBot),
           chips: p.chips,
           seatIndex: p.seatIndex,
           isReady: p.isReady,

@@ -32,6 +32,7 @@ export class RoomManager {
       this.broadcastRoom(rId, eventName);
     });
     room.setChipsChangeCallback((playerId, newChips) => {
+      if (String(playerId).startsWith('bot_')) return;
       userStore.setChips(playerId, newChips).then((updated) => {
         if (updated) {
           this.io.to(`user:${playerId}`).emit('auth:profile', updated);
@@ -101,7 +102,8 @@ export class RoomManager {
     const removedPlayer = room.removePlayer(playerId);
     this.playerToRoom.delete(playerId);
 
-    if (room.players.length === 0) {
+    const hasHumans = room.players.some((p) => !p.isBot);
+    if (room.players.length === 0 || !hasHumans) {
       room.clearTimers();
       this.rooms.delete(room.id);
       roomStore.deleteRoom(room.id);

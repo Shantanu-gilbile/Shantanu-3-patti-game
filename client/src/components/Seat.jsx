@@ -186,6 +186,11 @@ export const Seat = ({
           <span className="text-xs font-semibold text-slate-200 truncate max-w-[70px]">
             {player.name} {isSelf && '(You)'}
           </span>
+          {player.isBot && (
+            <span className="text-[8px] bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-1 rounded font-bold uppercase">
+              BOT
+            </span>
+          )}
           {!player.isConnected && (
             <span className="text-[10px] text-rose-400 font-bold" title="Disconnected">⚡</span>
           )}

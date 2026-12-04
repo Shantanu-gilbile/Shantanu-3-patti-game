@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { GameRoom } from '../src/gameRoom.js';
+import { decideBotMove } from '../src/botPlayer.js';
 
 test('GameRoom restartGame resets round state and optionally resets chips', () => {
   const room = new GameRoom('TEST01', 'Test Room', false, { bootAmount: 100, startingChips: 10000 });
@@ -97,4 +98,40 @@ test('GameRoom excludes players joining mid-round until the next round starts', 
   assert.strictEqual(room.getPlayer('p3').cards.length, 3);
 
   room.clearTimers();
+});
+
+test('GameRoom supports adding/removing computer bots and solo play against bots', () => {
+  const room = new GameRoom('BOT01', 'Solo Bot Room', true, { bootAmount: 100, startingChips: 10000 });
+  room.addPlayer({ id: 'human_1', name: 'Shantanu', chips: 10000, socketId: 's1' });
+
+  const botRes = room.addBot();
+  assert.strictEqual(botRes.success, true);
+  assert.strictEqual(botRes.player.isBot, true);
+  assert.strictEqual(botRes.player.isReady, true);
+  assert.strictEqual(room.hostId, 'human_1');
+
+  const started = room.startRound();
+  assert.strictEqual(started, true);
+  assert.strictEqual(room.roundState, 'PLAYING');
+  assert.strictEqual(botRes.player.cards.length, 3);
+
+  // Bot cards remain hidden to human until showdown
+  const humanView = room.getPublicState('human_1');
+  const botPublic = humanView.players.find(p => p.id === botRes.player.id);
+  assert.deepStrictEqual(botPublic.cards, ['?', '?', '?']);
+
+  // Bot decision returns valid action
+  const move = decideBotMove(botRes.player, {
+    currentStake: 100,
+    pot: 200,
+    config: room.config,
+    activeCount: 2
+  });
+  assert.ok(['bet', 'pack', 'show'].includes(move.action));
+
+  room.clearTimers();
+
+  const remRes = room.removeBot();
+  assert.strictEqual(remRes.success, true);
+  assert.strictEqual(room.players.length, 1);
 });

@@ -23,7 +23,8 @@ import {
   RotateCcw,
   BookOpen,
   Shield,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Bot
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
@@ -641,6 +642,24 @@ export const Table = ({ onLeaveRoom }) => {
                     >
                       <Play className="w-3.5 h-3.5" /> Start Round (Host)
                     </button>
+
+                    {gameState.players.length < 6 && (
+                      <button
+                        onClick={() => handleAction('room:add_bot')}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 shadow-lg flex items-center gap-1.5 transition active:scale-95"
+                      >
+                        <Bot className="w-3.5 h-3.5" /> + Add Bot
+                      </button>
+                    )}
+
+                    {gameState.players.some((p) => p.isBot) && (
+                      <button
+                        onClick={() => handleAction('room:remove_bot')}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-500/30 shadow-lg flex items-center gap-1 transition active:scale-95"
+                      >
+                        - Bot
+                      </button>
+                    )}
 
                     <button
                       onClick={() => setShowRestartModal(true)}

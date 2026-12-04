@@ -124,7 +124,7 @@ export function registerSocketHandlers(io, roomManager) {
     });
 
     // 2. Lobby: Create Room (authoritative player profile & chips from server userStore)
-    socket.on('room:create', async ({ name, isPrivate, config }) => {
+    socket.on('room:create', async ({ name, isPrivate, config, botCount = 0, autoStart = false }) => {
       try {
         const profile = await userStore.getUser(uid);
         if (!profile) {
@@ -142,6 +142,15 @@ export function registerSocketHandlers(io, roomManager) {
           socketId: socket.id
         });
 
+        const clampedBots = Math.min(Math.max(Math.floor(Number(botCount) || 0), 0), 5);
+        for (let i = 0; i < clampedBots; i++) {
+          room.addBot();
+        }
+
+        if (autoStart && clampedBots >= 1) {
+          room.startRound();
+        }
+
         socket.join(room.id);
         socket.emit('room:created', { roomId: room.id });
         roomManager.broadcastRoom(room.id, 'game:state');
@@ -149,6 +158,34 @@ export function registerSocketHandlers(io, roomManager) {
       } catch (err) {
         socket.emit('game:error', { message: err.message });
       }
+    });
+
+    socket.on('room:add_bot', ({ roomId }) => {
+      const room = roomManager.getRoom(roomId);
+      if (!room) return;
+      if (room.hostId !== uid) {
+        return socket.emit('game:error', { message: 'Only the host can add bots.' });
+      }
+      const res = room.addBot();
+      if (!res.success) {
+        return socket.emit('game:error', { message: res.reason });
+      }
+      roomManager.broadcastRoom(room.id, 'game:state');
+      io.emit('lobby:room_list', roomManager.getPublicRooms());
+    });
+
+    socket.on('room:remove_bot', ({ roomId }) => {
+      const room = roomManager.getRoom(roomId);
+      if (!room) return;
+      if (room.hostId !== uid) {
+        return socket.emit('game:error', { message: 'Only the host can remove bots.' });
+      }
+      const res = room.removeBot();
+      if (!res.success) {
+        return socket.emit('game:error', { message: res.reason });
+      }
+      roomManager.broadcastRoom(room.id, 'game:state');
+      io.emit('lobby:room_list', roomManager.getPublicRooms());
     });
 
     // 3. Lobby: Join Room

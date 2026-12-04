@@ -31,11 +31,13 @@ function App() {
     }
   }, [socket, connected, user]);
 
-  const handleCreateRoom = ({ name, isPrivate, config }) => {
+  const handleCreateRoom = ({ name, isPrivate, config, botCount = 0, autoStart = false }) => {
     socket.emit('room:create', {
       name,
       isPrivate,
-      config
+      config,
+      botCount,
+      autoStart
     });
   };
 
