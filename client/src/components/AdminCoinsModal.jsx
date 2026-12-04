@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { resizeQrImageToDataUrl } from '../utils/imageUpload';
-import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield, QrCode, Upload, Trash2, Check, Ban, ShieldCheck } from 'lucide-react';
+import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield, QrCode, Upload, Trash2, Check, Ban, ShieldCheck, AlertTriangle, Database, Download } from 'lucide-react';
 
 export const AdminCoinsModal = ({ isOpen, onClose }) => {
   const {
@@ -10,6 +10,7 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
     adminMessage,
     topupConfig,
     topupRequests,
+    persistenceStatus,
     updateTopupQr,
     resolveTopupRequest,
     toggleTopupBlock
@@ -18,6 +19,7 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
   const [customAmounts, setCustomAmounts] = useState({});
   const [qrError, setQrError] = useState(null);
   const qrFileRef = useRef(null);
+  const backupFileRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && socket) {
@@ -25,6 +27,27 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
       socket.emit('admin:get_topup_requests');
     }
   }, [isOpen, socket]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handleBackupDownload = (snapshot) => {
+      try {
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `3patti-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        setQrError('Failed to download backup file.');
+      }
+    };
+    socket.on('admin:backup_data', handleBackupDownload);
+    return () => {
+      socket.off('admin:backup_data', handleBackupDownload);
+    };
+  }, [socket]);
 
   if (!isOpen) return null;
 
@@ -56,6 +79,20 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
     }
   };
 
+  const handleBackupRestore = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !socket) return;
+    setQrError(null);
+    try {
+      const text = await file.text();
+      const snapshot = JSON.parse(text);
+      socket.emit('admin:import_backup', { snapshot });
+    } catch (err) {
+      setQrError('Invalid backup JSON file.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
       <div className="bg-slate-900 border border-amber-500/40 rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
@@ -72,7 +109,30 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <input
+              ref={backupFileRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleBackupRestore}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => socket?.emit('admin:export_backup')}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+              title="Download Coins & QR Backup (JSON)"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => backupFileRef.current?.click()}
+              className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold transition"
+              title="Restore Coins & QR from Backup JSON"
+            >
+              Restore
+            </button>
             <button
               onClick={() => socket?.emit('admin:get_users')}
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
@@ -88,6 +148,35 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
             </button>
           </div>
         </div>
+
+        {/* Persistence Warning / Status */}
+        {persistenceStatus && (
+          persistenceStatus.firestore ? (
+            <div className="mb-3 bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-[11px] px-3 py-2 rounded-xl flex items-center gap-2">
+              <Database className="w-3.5 h-3.5 shrink-0" />
+              <span>Firestore Persistent Database connected — coins & QR survive code pushes.</span>
+            </div>
+          ) : (
+            <div className="mb-3 bg-rose-950/60 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-2.5 rounded-xl space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-rose-300">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Temporary Storage Active — Coins reset to 10k when pushing new code!</span>
+              </div>
+              <p className="text-rose-200/90 leading-relaxed">
+                Add <code className="bg-black/40 px-1 rounded">FIREBASE_SERVICE_ACCOUNT</code> (or{' '}
+                <code className="bg-black/40 px-1 rounded">FIREBASE_CLIENT_EMAIL</code> +{' '}
+                <code className="bg-black/40 px-1 rounded">FIREBASE_PRIVATE_KEY</code>) from Firebase
+                Project Settings → Service Accounts into Render Environment Variables so coins save
+                permanently in Firestore. Use the Download/Restore buttons above before deploying if needed.
+              </p>
+              {persistenceStatus.initError && (
+                <p className="text-[10px] text-amber-300 font-mono">
+                  Init error: {persistenceStatus.initError}
+                </p>
+              )}
+            </div>
+          )
+        )}
 
         {/* Confirmation Banner */}
         {adminMessage && (

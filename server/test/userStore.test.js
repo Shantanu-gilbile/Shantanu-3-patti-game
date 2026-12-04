@@ -149,3 +149,36 @@ test('UserStore setTopupBlocked toggles top-up request blocking cleanly', async 
   const unblocked = await store.setTopupBlocked('u_topup_1', false);
   assert.strictEqual(unblocked.topupBlocked, false);
 });
+
+test('UserStore exportSnapshot and importSnapshot preserve player balances and QR cleanly', async () => {
+  const store1 = new UserStore();
+  store1.loaded = true;
+  store1.settingsLoaded = true;
+  store1.saveLocal = () => {};
+  store1.saveSettingsLocal = () => {};
+
+  await store1.getOrCreateUser({ uid: 'u_keep', email: 'keep@gmail.com', name: 'Keeper' });
+  await store1.adjustChips('u_keep', 42500, 'set');
+  await store1.setTopupBlocked('u_keep', true);
+  const sampleQr = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+  await store1.setTopupQr(sampleQr);
+
+  const snapshot = await store1.exportSnapshot();
+
+  // Simulate fresh server container after deploy
+  const store2 = new UserStore();
+  store2.loaded = true;
+  store2.settingsLoaded = true;
+  store2.saveLocal = () => {};
+  store2.saveSettingsLocal = () => {};
+
+  const restoreRes = await store2.importSnapshot(snapshot);
+  assert.strictEqual(restoreRes.success, true);
+  assert.strictEqual(restoreRes.restoredUsers, 1);
+  assert.strictEqual(restoreRes.restoredQr, true);
+
+  const restoredUser = await store2.getUser('u_keep');
+  assert.strictEqual(restoredUser.chips, 42500);
+  assert.strictEqual(restoredUser.topupBlocked, true);
+  assert.strictEqual((await store2.getTopupConfig()).qrImage, sampleQr);
+});

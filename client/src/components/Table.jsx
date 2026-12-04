@@ -762,15 +762,17 @@ export const Table = ({ onLeaveRoom }) => {
                 Restart Round (Keep Current Chips)
               </button>
 
-              <button
-                onClick={() => {
-                  handleAction('game:restart', { resetChips: true });
-                  setShowRestartModal(false);
-                }}
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-bold shadow-lg transition active:scale-95"
-              >
-                Full Restart (Reset Chips to 10,000)
-              </button>
+              {gameState.isPracticeMode && (
+                <button
+                  onClick={() => {
+                    handleAction('game:restart', { resetChips: true });
+                    setShowRestartModal(false);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-bold shadow-lg transition active:scale-95"
+                >
+                  Full Restart (Reset Practice Chips to 10,000)
+                </button>
+              )}
 
               <button
                 onClick={() => setShowRestartModal(false)}

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { verifyFirebaseToken, isAdminEmail } from './firebaseAuth.js';
+import { verifyFirebaseToken, isAdminEmail, getPersistenceStatus } from './firebaseAuth.js';
 import { userStore } from './userStore.js';
 
 /**
@@ -86,6 +86,7 @@ export function registerSocketHandlers(io, roomManager) {
     if (isAdminEmail(socket.authUser?.email)) {
       socket.join('admins');
       socket.emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
+      socket.emit('admin:persistence_status', getPersistenceStatus());
     }
 
     // Rate limiting middleware per socket event
@@ -330,7 +331,9 @@ export function registerSocketHandlers(io, roomManager) {
         return socket.emit('game:error', { message: 'Only the host can restart the game' });
       }
 
-      room.restartGame(!!resetChips);
+      // Only allow resetting chips to 10k in practice mode; preserve real account chips otherwise
+      const allowReset = Boolean(resetChips) && room.isPracticeMode();
+      room.restartGame(allowReset);
       roomManager.broadcastRoom(room.id, 'game:state');
       io.emit('lobby:room_list', roomManager.getPublicRooms());
     });
@@ -442,6 +445,47 @@ export function registerSocketHandlers(io, roomManager) {
       }
       const list = await buildAdminUserList();
       socket.emit('admin:users_list', list);
+      socket.emit('admin:persistence_status', getPersistenceStatus());
+    });
+
+    socket.on('admin:export_backup', async () => {
+      if (!isAdminEmail(socket.authUser?.email)) {
+        return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
+      }
+      const snapshot = await userStore.exportSnapshot();
+      socket.emit('admin:backup_data', snapshot);
+    });
+
+    socket.on('admin:import_backup', async ({ snapshot }) => {
+      if (!isAdminEmail(socket.authUser?.email)) {
+        return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
+      }
+      const res = await userStore.importSnapshot(snapshot);
+      if (!res.success) {
+        return socket.emit('game:error', { message: res.reason });
+      }
+
+      // Sync restored balances and profiles to all connected players and rooms
+      const allUsers = await userStore.listAllUsers();
+      for (const u of allUsers) {
+        roomManager.syncUserChipsInRooms(u.uid, u.chips);
+        roomManager.syncUserProfileInRooms(u.uid, {
+          name: u.name,
+          avatar: u.avatar,
+          customPhoto: u.customPhoto || null
+        });
+        io.to(`user:${u.uid}`).emit('auth:profile', u);
+      }
+
+      if (res.restoredQr) {
+        io.emit('topup:config', await userStore.getTopupConfig());
+      }
+
+      const list = await buildAdminUserList();
+      io.to('admins').emit('admin:users_list', list);
+      socket.emit('admin:action_success', {
+        message: `Restored ${res.restoredUsers} player account(s)${res.restoredQr ? ' + Top-Up QR' : ''}!`
+      });
     });
 
     socket.on('admin:update_coins', async ({ targetUid, amount, mode = 'add' }) => {

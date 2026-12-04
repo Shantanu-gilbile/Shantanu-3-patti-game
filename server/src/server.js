@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { RoomManager } from './roomManager.js';
 import { registerSocketHandlers } from './socketHandlers.js';
-import { initFirebaseAdmin } from './firebaseAuth.js';
+import { initFirebaseAdmin, getPersistenceStatus } from './firebaseAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +45,7 @@ app.get('/health', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     rooms: roomManager.rooms.size,
+    persistence: getPersistenceStatus().mode,
     service: 'Teen Patti Realtime Server'
   });
 });

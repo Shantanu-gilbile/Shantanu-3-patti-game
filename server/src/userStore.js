@@ -6,7 +6,9 @@ import { getFirestoreDb, hasFirestore, isAdminEmail } from './firebaseAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.join(__dirname, '../data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, '../data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
@@ -363,6 +365,67 @@ export class UserStore {
     }
 
     return { success: true, config: updated };
+  }
+
+  async exportSnapshot() {
+    const users = await this.listAllUsers();
+    const topup = await this.getTopupConfig();
+    return {
+      exportedAt: new Date().toISOString(),
+      users,
+      topup
+    };
+  }
+
+  async importSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      return { success: false, reason: 'Invalid backup file.' };
+    }
+
+    const rawUsers = Array.isArray(snapshot.users)
+      ? snapshot.users
+      : snapshot.users && typeof snapshot.users === 'object'
+      ? Object.values(snapshot.users)
+      : [];
+
+    let restoredUsers = 0;
+    for (const item of rawUsers) {
+      if (!item || typeof item.uid !== 'string' || !item.uid.trim()) continue;
+      const uid = item.uid.trim();
+      const existing = await this.getUser(uid);
+      const safeChips = Math.max(0, Math.floor(Number(item.chips) || 0));
+
+      const merged = {
+        ...(existing || {}),
+        uid,
+        email: typeof item.email === 'string' ? item.email : existing?.email || '',
+        name: typeof item.name === 'string' ? item.name.slice(0, 20) : existing?.name || 'Player',
+        avatar: item.avatar || existing?.avatar || '🦁',
+        photoURL: item.photoURL ?? existing?.photoURL ?? null,
+        customPhoto: item.customPhoto ?? existing?.customPhoto ?? null,
+        chips: safeChips,
+        isAdmin: isAdminEmail(item.email || existing?.email),
+        blockedLoanFrom: Array.isArray(item.blockedLoanFrom)
+          ? item.blockedLoanFrom
+          : existing?.blockedLoanFrom || [],
+        topupBlocked: Boolean(item.topupBlocked),
+        lastTopupDate: item.lastTopupDate ?? existing?.lastTopupDate ?? null,
+        createdAt: item.createdAt || existing?.createdAt || Date.now(),
+        lastSeenAt: item.lastSeenAt || existing?.lastSeenAt || Date.now(),
+        updatedAt: Date.now()
+      };
+
+      await this.persistUser(merged);
+      restoredUsers += 1;
+    }
+
+    let restoredQr = false;
+    if (snapshot.topup && snapshot.topup.qrImage) {
+      const qrRes = await this.setTopupQr(snapshot.topup.qrImage);
+      restoredQr = Boolean(qrRes.success);
+    }
+
+    return { success: true, restoredUsers, restoredQr };
   }
 }
 

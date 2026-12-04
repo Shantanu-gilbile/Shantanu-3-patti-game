@@ -31,6 +31,7 @@ export const SocketProvider = ({ children }) => {
   });
   const [topupRequests, setTopupRequests] = useState([]);
   const [topupStatusMessage, setTopupStatusMessage] = useState(null);
+  const [persistenceStatus, setPersistenceStatus] = useState(null);
   const [muted, setMuted] = useState(false);
 
   const prevTurnRef = useRef(null);
@@ -214,6 +215,10 @@ export const SocketProvider = ({ children }) => {
 
         s.on('admin:topup_requests', (list) => {
           setTopupRequests(list || []);
+        });
+
+        s.on('admin:persistence_status', (status) => {
+          setPersistenceStatus(status || null);
         });
 
         s.on('admin:new_topup_claim', (claim) => {
@@ -405,6 +410,7 @@ export const SocketProvider = ({ children }) => {
       topupConfig,
       topupRequests,
       topupStatusMessage,
+      persistenceStatus,
       updateTopupQr,
       submitTopupPayment,
       resolveTopupRequest,

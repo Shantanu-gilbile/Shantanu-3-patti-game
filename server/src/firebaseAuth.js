@@ -6,6 +6,47 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'shantanu.gilbile2003@gmail.com'
 
 let initialized = false;
 let firestoreAvailable = false;
+let initError = null;
+
+function parseServiceAccountFromEnv() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (raw && raw.trim()) {
+    let trimmed = raw.trim();
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      trimmed = trimmed.slice(1, -1).trim();
+    }
+
+    const jsonStr = trimmed.startsWith('{')
+      ? trimmed
+      : Buffer.from(trimmed, 'base64').toString('utf8');
+
+    const parsed = JSON.parse(jsonStr);
+    if (parsed.private_key && typeof parsed.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
+  }
+
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.trim();
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.VITE_FIREBASE_PROJECT_ID ||
+    'shantanu-3-patti';
+
+  if (clientEmail && privateKey) {
+    return {
+      project_id: projectId,
+      client_email: clientEmail,
+      private_key: privateKey.replace(/\\n/g, '\n')
+    };
+  }
+
+  return null;
+}
 
 export function initFirebaseAdmin() {
   if (initialized) return;
@@ -16,38 +57,48 @@ export function initFirebaseAdmin() {
       return;
     }
 
-    const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
+    const serviceAccount = parseServiceAccountFromEnv();
     const projectId =
       process.env.FIREBASE_PROJECT_ID ||
       process.env.VITE_FIREBASE_PROJECT_ID ||
       'shantanu-3-patti';
 
-    if (rawServiceAccount) {
-      const jsonStr = rawServiceAccount.trim().startsWith('{')
-        ? rawServiceAccount
-        : Buffer.from(rawServiceAccount, 'base64').toString('utf8');
-      const serviceAccount = JSON.parse(jsonStr);
+    if (serviceAccount) {
       initializeApp({
         credential: cert(serviceAccount),
         projectId: serviceAccount.project_id || projectId
       });
       firestoreAvailable = true;
       initialized = true;
-      console.log('🔥 Firebase Admin initialized with Service Account + Firestore');
+      initError = null;
+      console.log('🔥 Firebase Admin initialized with Service Account + Firestore (Persistent DB)');
     } else if (projectId) {
       initializeApp({ projectId });
       initialized = true;
-      console.log(`🔥 Firebase Admin initialized in token-verify mode (projectId: ${projectId})`);
+      console.warn(
+        `⚠️ Firebase Admin initialized in token-verify mode ONLY (projectId: ${projectId}). ` +
+        'Set FIREBASE_SERVICE_ACCOUNT (or FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY) to persist coins across redeploys!'
+      );
     } else {
       console.warn('⚠️ FIREBASE_PROJECT_ID not set on server. Google token verification will fail until configured.');
     }
   } catch (err) {
+    initError = err.message;
     console.error('❌ Failed to initialize Firebase Admin:', err.message);
   }
 }
 
 export function hasFirestore() {
   return firestoreAvailable && getApps().length > 0;
+}
+
+export function getPersistenceStatus() {
+  const firestore = hasFirestore();
+  return {
+    mode: firestore ? 'firestore' : 'ephemeral-local',
+    firestore,
+    initError
+  };
 }
 
 export function getFirestoreDb() {
