@@ -222,14 +222,21 @@ export const TopUpModal = ({ isOpen, onClose }) => {
             className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
           />
 
-          <button
-            type="submit"
-            disabled={parsedRupees <= 0}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 font-bold text-xs shadow-lg flex items-center justify-center gap-1.5 disabled:opacity-40 transition active:scale-95"
-          >
-            <Send className="w-3.5 h-3.5" />
-            I Paid ₹{parsedRupees} — Notify Shantanu (+🪙 {coinsEquivalent.toLocaleString()})
-          </button>
+          {user.topupBlocked ? (
+            <div className="bg-rose-950/70 border border-rose-500/50 text-rose-200 text-xs px-3 py-2.5 rounded-xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>Top-up requests from your account have been blocked by Shantanu.</span>
+            </div>
+          ) : (
+            <button
+              type="submit"
+              disabled={parsedRupees <= 0}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 font-bold text-xs shadow-lg flex items-center justify-center gap-1.5 disabled:opacity-40 transition active:scale-95"
+            >
+              <Send className="w-3.5 h-3.5" />
+              I Paid ₹{parsedRupees} — Notify Shantanu (+🪙 {coinsEquivalent.toLocaleString()})
+            </button>
+          )}
 
           {topupStatusMessage && (
             <div className="bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-xs px-3 py-2 rounded-xl flex items-center gap-2">

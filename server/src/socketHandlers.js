@@ -66,6 +66,7 @@ export function registerSocketHandlers(io, roomManager) {
       customPhoto: u.customPhoto || null,
       chips: u.chips ?? 0,
       isAdmin: isAdminEmail(u.email),
+      isTopupBlocked: Boolean(u.topupBlocked),
       isOnline: (onlineUsers.get(u.uid) || 0) > 0,
       inRoomId: roomManager.getUserRoomId(u.uid),
       lastSeenAt: u.lastSeenAt || 0
@@ -138,6 +139,18 @@ export function registerSocketHandlers(io, roomManager) {
       const profile = await userStore.getUser(uid);
       if (!profile) {
         return socket.emit('game:error', { message: 'User profile not found.' });
+      }
+      if (profile.topupBlocked) {
+        return socket.emit('game:error', {
+          message: 'Shantanu has blocked top-up requests from your account.'
+        });
+      }
+      for (const existing of pendingTopupClaims.values()) {
+        if (existing.uid === uid) {
+          return socket.emit('game:error', {
+            message: 'You already have a pending top-up request waiting for Shantanu.'
+          });
+        }
       }
 
       const config = await userStore.getTopupConfig();
@@ -494,7 +507,7 @@ export function registerSocketHandlers(io, roomManager) {
       socket.emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
     });
 
-    socket.on('admin:resolve_topup_request', async ({ requestId, approved }) => {
+    socket.on('admin:resolve_topup_request', async ({ requestId, approved, blockUser = false }) => {
       if (!isAdminEmail(socket.authUser?.email)) {
         return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
       }
@@ -508,10 +521,23 @@ export function registerSocketHandlers(io, roomManager) {
       io.to('admins').emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
 
       if (!approved) {
+        if (blockUser) {
+          const updatedTarget = await userStore.setTopupBlocked(claim.uid, true);
+          if (updatedTarget) {
+            io.to(`user:${claim.uid}`).emit('auth:profile', updatedTarget);
+            io.to('admins').emit('admin:users_list', await buildAdminUserList());
+          }
+        }
         io.to(`user:${claim.uid}`).emit('game:error', {
-          message: `Top-up request for ₹${claim.rupees} was declined by Shantanu.`
+          message: blockUser
+            ? 'Your top-up request was declined and top-up requests were blocked by Shantanu.'
+            : `Top-up request for ₹${claim.rupees} was declined by Shantanu.`
         });
-        socket.emit('admin:action_success', { message: `Dismissed top-up claim from ${claim.name}.` });
+        socket.emit('admin:action_success', {
+          message: blockUser
+            ? `Dismissed claim and blocked top-up requests from ${claim.name}.`
+            : `Dismissed top-up claim from ${claim.name}.`
+        });
         return;
       }
 
@@ -532,6 +558,37 @@ export function registerSocketHandlers(io, roomManager) {
       io.to('admins').emit('admin:users_list', list);
       socket.emit('admin:action_success', {
         message: `Added 🪙 ${claim.coins.toLocaleString()} coins to ${claim.name} (₹${claim.rupees}).`
+      });
+    });
+
+    socket.on('admin:toggle_topup_block', async ({ targetUid, blocked }) => {
+      if (!isAdminEmail(socket.authUser?.email)) {
+        return socket.emit('game:error', { message: 'Unauthorized: Admin access only.' });
+      }
+      if (!targetUid || targetUid === uid) {
+        return socket.emit('game:error', { message: 'Cannot change top-up block for this account.' });
+      }
+
+      const updated = await userStore.setTopupBlocked(targetUid, Boolean(blocked));
+      if (!updated) {
+        return socket.emit('game:error', { message: 'Target user not found.' });
+      }
+
+      if (blocked) {
+        for (const [reqId, claim] of pendingTopupClaims.entries()) {
+          if (claim.uid === targetUid) {
+            pendingTopupClaims.delete(reqId);
+          }
+        }
+        io.to('admins').emit('admin:topup_requests', Array.from(pendingTopupClaims.values()));
+      }
+
+      io.to(`user:${targetUid}`).emit('auth:profile', updated);
+      io.to('admins').emit('admin:users_list', await buildAdminUserList());
+      socket.emit('admin:action_success', {
+        message: blocked
+          ? `Blocked top-up requests from ${updated.name}.`
+          : `Unblocked top-up requests from ${updated.name}.`
       });
     });
 

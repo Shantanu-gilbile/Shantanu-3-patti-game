@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { resizeQrImageToDataUrl } from '../utils/imageUpload';
-import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield, QrCode, Upload, Trash2, Check } from 'lucide-react';
+import { Coins, Search, X, RefreshCw, Plus, CheckCircle2, Shield, QrCode, Upload, Trash2, Check, Ban, ShieldCheck } from 'lucide-react';
 
 export const AdminCoinsModal = ({ isOpen, onClose }) => {
   const {
@@ -11,7 +11,8 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
     topupConfig,
     topupRequests,
     updateTopupQr,
-    resolveTopupRequest
+    resolveTopupRequest,
+    toggleTopupBlock
   } = useGame();
   const [search, setSearch] = useState('');
   const [customAmounts, setCustomAmounts] = useState({});
@@ -189,6 +190,14 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
                     >
                       Dismiss
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => resolveTopupRequest(req.id, false, true)}
+                      title="Dismiss and block this player from sending top-up requests"
+                      className="px-2 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600/45 text-rose-300 border border-rose-500/40 text-[11px] font-bold flex items-center gap-1 transition active:scale-95"
+                    >
+                      <Ban className="w-3 h-3" /> Block
+                    </button>
                   </div>
                 </div>
               ))}
@@ -243,6 +252,11 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
                         {u.isAdmin && (
                           <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 rounded-full font-bold">
                             ADMIN
+                          </span>
+                        )}
+                        {!u.isAdmin && u.isTopupBlocked && (
+                          <span className="text-[9px] bg-rose-950/90 text-rose-300 border border-rose-700/60 px-1.5 rounded-full font-bold">
+                            TOP-UP BLOCKED
                           </span>
                         )}
                         {u.isOnline && (
@@ -311,6 +325,32 @@ export const AdminCoinsModal = ({ isOpen, onClose }) => {
                       >
                         Set
                       </button>
+                      {!u.isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => toggleTopupBlock(u.uid, !u.isTopupBlocked)}
+                          title={
+                            u.isTopupBlocked
+                              ? 'Unblock top-up requests from this player'
+                              : 'Block this player from sending top-up requests'
+                          }
+                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border flex items-center gap-1 transition active:scale-95 ${
+                            u.isTopupBlocked
+                              ? 'bg-rose-600/25 hover:bg-emerald-600/25 text-rose-300 hover:text-emerald-300 border-rose-500/50 hover:border-emerald-500/50'
+                              : 'bg-slate-900/90 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border-slate-700 hover:border-rose-600/50'
+                          }`}
+                        >
+                          {u.isTopupBlocked ? (
+                            <>
+                              <ShieldCheck className="w-3 h-3" /> Unblock
+                            </>
+                          ) : (
+                            <>
+                              <Ban className="w-3 h-3" /> Block
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

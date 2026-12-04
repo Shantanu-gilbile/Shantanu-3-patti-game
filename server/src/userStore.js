@@ -115,6 +115,7 @@ export class UserStore {
       chips: DEFAULT_CONFIG.startingChips, // 10,000 coins default
       isAdmin: isAdminEmail(email),
       blockedLoanFrom: [],
+      topupBlocked: false,
       lastTopupDate: null,
       createdAt: now,
       lastSeenAt: now
@@ -224,6 +225,19 @@ export class UserStore {
     const updated = {
       ...user,
       blockedLoanFrom: Array.from(current),
+      updatedAt: Date.now()
+    };
+    return this.persistUser(updated);
+  }
+
+  async setTopupBlocked(uid, blocked) {
+    if (!uid) return null;
+    const user = await this.getUser(uid);
+    if (!user) return null;
+
+    const updated = {
+      ...user,
+      topupBlocked: Boolean(blocked),
       updatedAt: Date.now()
     };
     return this.persistUser(updated);

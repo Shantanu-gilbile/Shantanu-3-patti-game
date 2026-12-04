@@ -134,3 +134,18 @@ test('UserStore manages topup QR config cleanly with validation', async () => {
   assert.strictEqual(clearRes.success, true);
   assert.strictEqual((await store.getTopupConfig()).qrImage, null);
 });
+
+test('UserStore setTopupBlocked toggles top-up request blocking cleanly', async () => {
+  const store = new UserStore();
+  store.loaded = true;
+  store.saveLocal = () => {};
+
+  const player = await store.getOrCreateUser({ uid: 'u_topup_1', email: 'p1@gmail.com', name: 'Player 1' });
+  assert.strictEqual(player.topupBlocked, false);
+
+  const blocked = await store.setTopupBlocked('u_topup_1', true);
+  assert.strictEqual(blocked.topupBlocked, true);
+
+  const unblocked = await store.setTopupBlocked('u_topup_1', false);
+  assert.strictEqual(unblocked.topupBlocked, false);
+});

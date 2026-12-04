@@ -363,9 +363,15 @@ export const SocketProvider = ({ children }) => {
     }
   };
 
-  const resolveTopupRequest = (requestId, approved) => {
+  const resolveTopupRequest = (requestId, approved, blockUser = false) => {
     if (socket && userRef.current) {
-      socket.emit('admin:resolve_topup_request', { requestId, approved });
+      socket.emit('admin:resolve_topup_request', { requestId, approved, blockUser });
+    }
+  };
+
+  const toggleTopupBlock = (targetUid, blocked) => {
+    if (socket && userRef.current) {
+      socket.emit('admin:toggle_topup_block', { targetUid, blocked });
     }
   };
 
@@ -402,6 +408,7 @@ export const SocketProvider = ({ children }) => {
       updateTopupQr,
       submitTopupPayment,
       resolveTopupRequest,
+      toggleTopupBlock,
       muted,
       toggleSound
     }}>
