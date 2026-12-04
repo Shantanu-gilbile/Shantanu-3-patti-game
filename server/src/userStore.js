@@ -105,6 +105,7 @@ export class UserStore {
       photoURL: photoURL || null,
       chips: DEFAULT_CONFIG.startingChips, // 10,000 coins default
       isAdmin: isAdminEmail(email),
+      blockedLoanFrom: [],
       lastTopupDate: null,
       createdAt: now,
       lastSeenAt: now
@@ -197,6 +198,26 @@ export class UserStore {
       sender: updatedSender,
       receiver: updatedReceiver
     };
+  }
+
+  async toggleLoanBlock(uid, targetUid, blocked) {
+    if (!uid || !targetUid || uid === targetUid) return null;
+    const user = await this.getUser(uid);
+    if (!user) return null;
+
+    const current = new Set(Array.isArray(user.blockedLoanFrom) ? user.blockedLoanFrom : []);
+    if (blocked) {
+      current.add(targetUid);
+    } else {
+      current.delete(targetUid);
+    }
+
+    const updated = {
+      ...user,
+      blockedLoanFrom: Array.from(current),
+      updatedAt: Date.now()
+    };
+    return this.persistUser(updated);
   }
 
   async claimDailyTopup(uid) {

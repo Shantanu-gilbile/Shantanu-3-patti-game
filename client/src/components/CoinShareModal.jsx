@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../context/GameContext';
-import { Coins, Search, X, RefreshCw, Send, CheckCircle2, ArrowLeftRight } from 'lucide-react';
+import { Coins, Search, X, RefreshCw, Send, CheckCircle2, ArrowLeftRight, Ban, ShieldCheck } from 'lucide-react';
 
 export const CoinShareModal = ({ isOpen, onClose }) => {
   const {
@@ -8,7 +8,8 @@ export const CoinShareModal = ({ isOpen, onClose }) => {
     loanPlayers,
     loanStatusMessage,
     fetchLoanPlayers,
-    requestLoanCoins
+    requestLoanCoins,
+    toggleLoanBlock
   } = useGame();
 
   const [search, setSearch] = useState('');
@@ -134,12 +135,12 @@ export const CoinShareModal = ({ isOpen, onClose }) => {
           ) : (
             filtered.map((p) => {
               const reqAmount = Math.floor(Number(selectedAmount));
-              const canSend = p.isOnline && reqAmount > 0 && p.chips >= reqAmount;
+              const canSend = p.isOnline && !p.hasBlockedMe && reqAmount > 0 && p.chips >= reqAmount;
               return (
                 <div
                   key={p.uid}
-                  className={`bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3 flex items-center justify-between gap-3 ${
-                    !p.isOnline ? 'opacity-50' : ''
+                  className={`bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                    !p.isOnline ? 'opacity-65' : ''
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -156,7 +157,7 @@ export const CoinShareModal = ({ isOpen, onClose }) => {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-xs sm:text-sm text-white truncate">
                           {p.name}
                         </span>
@@ -174,6 +175,11 @@ export const CoinShareModal = ({ isOpen, onClose }) => {
                         >
                           {p.isOnline ? 'Online' : 'Offline'}
                         </span>
+                        {p.isBlockedByMe && (
+                          <span className="text-[9px] bg-rose-950/90 text-rose-300 border border-rose-700/60 px-1.5 rounded-full font-bold">
+                            Blocked
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs font-bold text-amber-400 flex items-center gap-1">
                         <Coins className="w-3 h-3" />
@@ -182,21 +188,50 @@ export const CoinShareModal = ({ isOpen, onClose }) => {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => handleRequest(p.uid)}
-                    disabled={!canSend}
-                    title={
-                      !p.isOnline
-                        ? 'Player is offline'
-                        : p.chips < reqAmount
-                        ? 'Player has fewer coins than requested'
-                        : 'Send coin loan request'
-                    }
-                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 disabled:opacity-40 transition active:scale-95"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>Request</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => toggleLoanBlock(p.uid, !p.isBlockedByMe)}
+                      title={
+                        p.isBlockedByMe
+                          ? 'Unblock loan requests from this player'
+                          : 'Block this player from sending you loan requests'
+                      }
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border flex items-center gap-1 transition active:scale-95 ${
+                        p.isBlockedByMe
+                          ? 'bg-rose-600/25 hover:bg-emerald-600/25 text-rose-300 hover:text-emerald-300 border-rose-500/50 hover:border-emerald-500/50'
+                          : 'bg-slate-900/90 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border-slate-700 hover:border-rose-600/50'
+                      }`}
+                    >
+                      {p.isBlockedByMe ? (
+                        <>
+                          <ShieldCheck className="w-3 h-3" /> Unblock
+                        </>
+                      ) : (
+                        <>
+                          <Ban className="w-3 h-3" /> Block
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      onClick={() => handleRequest(p.uid)}
+                      disabled={!canSend}
+                      title={
+                        p.hasBlockedMe
+                          ? 'This player blocked requests from you'
+                          : !p.isOnline
+                          ? 'Player is offline'
+                          : p.chips < reqAmount
+                          ? 'Player has fewer coins than requested'
+                          : 'Send coin loan request'
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 disabled:opacity-40 transition active:scale-95"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>{p.hasBlockedMe ? 'Blocked You' : 'Request'}</span>
+                    </button>
+                  </div>
                 </div>
               );
             })

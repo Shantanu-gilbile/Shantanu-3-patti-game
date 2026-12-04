@@ -90,3 +90,22 @@ test('UserStore updateProfile validates and stores customPhoto safely', async ()
   const resClear = await store.updateProfile('u1', { name: 'User One', avatar: '🦁', customPhoto: null });
   assert.strictEqual(resClear.customPhoto, null);
 });
+
+test('UserStore toggleLoanBlock blocks and unblocks loan senders cleanly', async () => {
+  const store = new UserStore();
+  store.loaded = true;
+  store.saveLocal = () => {};
+
+  await store.getOrCreateUser({ uid: 'target', email: 't@gmail.com', name: 'Target' });
+  await store.getOrCreateUser({ uid: 'spammer', email: 's@gmail.com', name: 'Spammer' });
+
+  const blocked = await store.toggleLoanBlock('target', 'spammer', true);
+  assert.deepStrictEqual(blocked.blockedLoanFrom, ['spammer']);
+
+  // Deduplication check
+  const blockedAgain = await store.toggleLoanBlock('target', 'spammer', true);
+  assert.deepStrictEqual(blockedAgain.blockedLoanFrom, ['spammer']);
+
+  const unblocked = await store.toggleLoanBlock('target', 'spammer', false);
+  assert.deepStrictEqual(unblocked.blockedLoanFrom, []);
+});

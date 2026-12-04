@@ -378,11 +378,13 @@ export function registerSocketHandlers(io, roomManager) {
     });
 
     // 7b. Player-to-Player Coin Share / Loan Request
-    socket.on('loan:get_players', async () => {
+    const buildLoanPlayerList = async (forUid) => {
       const allUsers = await userStore.listAllUsers();
-      const myRoomId = roomManager.getUserRoomId(uid);
-      const list = allUsers
-        .filter((u) => u.uid !== uid)
+      const me = await userStore.getUser(forUid);
+      const myBlockedSet = new Set(me?.blockedLoanFrom || []);
+      const myRoomId = roomManager.getUserRoomId(forUid);
+      return allUsers
+        .filter((u) => u.uid !== forUid)
         .map((u) => ({
           uid: u.uid,
           name: u.name,
@@ -392,11 +394,43 @@ export function registerSocketHandlers(io, roomManager) {
           chips: u.chips ?? 0,
           isOnline: (onlineUsers.get(u.uid) || 0) > 0,
           inRoomId: roomManager.getUserRoomId(u.uid),
-          inSameRoom: Boolean(myRoomId && roomManager.getUserRoomId(u.uid) === myRoomId)
+          inSameRoom: Boolean(myRoomId && roomManager.getUserRoomId(u.uid) === myRoomId),
+          isBlockedByMe: myBlockedSet.has(u.uid),
+          hasBlockedMe: Array.isArray(u.blockedLoanFrom) && u.blockedLoanFrom.includes(forUid)
         }))
         .sort((a, b) => Number(b.inSameRoom) - Number(a.inSameRoom) || Number(b.isOnline) - Number(a.isOnline));
+    };
 
+    socket.on('loan:get_players', async () => {
+      const list = await buildLoanPlayerList(uid);
       socket.emit('loan:players_list', list);
+    });
+
+    socket.on('loan:toggle_block', async ({ targetUid, blocked }) => {
+      if (!targetUid || targetUid === uid) return;
+      const updated = await userStore.toggleLoanBlock(uid, targetUid, Boolean(blocked));
+      if (!updated) return;
+
+      // Close any pending incoming requests from blocked sender
+      if (blocked) {
+        for (const [reqId, reqObj] of pendingLoanRequests.entries()) {
+          if (reqObj.toUid === uid && reqObj.fromUid === targetUid) {
+            pendingLoanRequests.delete(reqId);
+            io.to(`user:${uid}`).emit('loan:request_closed', { requestId: reqId });
+          }
+        }
+      }
+
+      io.to(`user:${uid}`).emit('auth:profile', updated);
+      const list = await buildLoanPlayerList(uid);
+      socket.emit('loan:players_list', list);
+
+      const targetUser = await userStore.getUser(targetUid);
+      socket.emit('loan:request_sent', {
+        message: blocked
+          ? `Blocked loan requests from ${targetUser?.name || 'player'}.`
+          : `Unblocked loan requests from ${targetUser?.name || 'player'}.`
+      });
     });
 
     socket.on('loan:request', async ({ targetUid, amount }) => {
@@ -415,6 +449,18 @@ export function registerSocketHandlers(io, roomManager) {
       const target = await userStore.getUser(targetUid);
       if (!requester || !target) {
         return socket.emit('game:error', { message: 'Player account not found.' });
+      }
+      if (Array.isArray(target.blockedLoanFrom) && target.blockedLoanFrom.includes(uid)) {
+        return socket.emit('game:error', {
+          message: `${target.name} has blocked coin loan requests from you.`
+        });
+      }
+      for (const existing of pendingLoanRequests.values()) {
+        if (existing.fromUid === uid && existing.toUid === targetUid) {
+          return socket.emit('game:error', {
+            message: `You already have a pending coin request to ${target.name}.`
+          });
+        }
       }
       if ((target.chips || 0) < num) {
         return socket.emit('game:error', {
@@ -449,7 +495,7 @@ export function registerSocketHandlers(io, roomManager) {
       });
     });
 
-    socket.on('loan:respond', async ({ requestId, accepted }) => {
+    socket.on('loan:respond', async ({ requestId, accepted, blockSender = false }) => {
       const reqObj = pendingLoanRequests.get(requestId);
       if (!reqObj || reqObj.toUid !== uid) {
         return socket.emit('game:error', { message: 'Coin request has expired or was already handled.' });
@@ -460,6 +506,14 @@ export function registerSocketHandlers(io, roomManager) {
       io.to(`user:${uid}`).emit('loan:request_closed', { requestId });
 
       if (!accepted) {
+        if (blockSender) {
+          const updatedMe = await userStore.toggleLoanBlock(uid, reqObj.fromUid, true);
+          if (updatedMe) {
+            io.to(`user:${uid}`).emit('auth:profile', updatedMe);
+            const list = await buildLoanPlayerList(uid);
+            socket.emit('loan:players_list', list);
+          }
+        }
         io.to(`user:${reqObj.fromUid}`).emit('loan:resolved', {
           accepted: false,
           type: 'declined',

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useGame } from '../context/GameContext';
-import { ArrowLeftRight, Check, X } from 'lucide-react';
+import { ArrowLeftRight, Check, X, Ban } from 'lucide-react';
 
 export const IncomingLoanModal = () => {
   const { user, incomingLoanRequests, respondLoanRequest } = useGame();
@@ -73,6 +73,13 @@ export const IncomingLoanModal = () => {
             <Check className="w-3.5 h-3.5" /> Accept & Send
           </button>
         </div>
+
+        <button
+          onClick={() => respondLoanRequest(req.id, false, true)}
+          className="mt-2.5 w-full py-2 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/50 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition active:scale-95"
+        >
+          <Ban className="w-3.5 h-3.5" /> Decline &amp; Block {req.fromName}
+        </button>
 
         {incomingLoanRequests.length > 1 && (
           <p className="mt-3 text-[10px] text-slate-500">

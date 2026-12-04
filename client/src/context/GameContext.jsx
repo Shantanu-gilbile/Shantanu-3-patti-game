@@ -308,11 +308,17 @@ export const SocketProvider = ({ children }) => {
     }
   };
 
-  const respondLoanRequest = (requestId, accepted) => {
+  const respondLoanRequest = (requestId, accepted, blockSender = false) => {
     if (socket && userRef.current) {
-      socket.emit('loan:respond', { requestId, accepted });
+      socket.emit('loan:respond', { requestId, accepted, blockSender });
     }
     setIncomingLoanRequests((prev) => prev.filter((r) => r.id !== requestId));
+  };
+
+  const toggleLoanBlock = (targetUid, blocked) => {
+    if (socket && userRef.current) {
+      socket.emit('loan:toggle_block', { targetUid, blocked });
+    }
   };
 
   return (
@@ -330,6 +336,7 @@ export const SocketProvider = ({ children }) => {
       fetchLoanPlayers,
       requestLoanCoins,
       respondLoanRequest,
+      toggleLoanBlock,
       gameState,
       publicRooms,
       chatMessages,
