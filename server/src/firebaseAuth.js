@@ -1,4 +1,6 @@
-import admin from 'firebase-admin';
+import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'shantanu.gilbile2003@gmail.com').trim().toLowerCase();
 
@@ -9,7 +11,7 @@ export function initFirebaseAdmin() {
   if (initialized) return;
 
   try {
-    if (admin.apps.length > 0) {
+    if (getApps().length > 0) {
       initialized = true;
       return;
     }
@@ -25,15 +27,15 @@ export function initFirebaseAdmin() {
         ? rawServiceAccount
         : Buffer.from(rawServiceAccount, 'base64').toString('utf8');
       const serviceAccount = JSON.parse(jsonStr);
-      admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount),
+      initializeApp({
+        credential: cert(serviceAccount),
         projectId: serviceAccount.project_id || projectId
       });
       firestoreAvailable = true;
       initialized = true;
       console.log('🔥 Firebase Admin initialized with Service Account + Firestore');
     } else if (projectId) {
-      admin.initializeApp({ projectId });
+      initializeApp({ projectId });
       initialized = true;
       console.log(`🔥 Firebase Admin initialized in token-verify mode (projectId: ${projectId})`);
     } else {
@@ -45,12 +47,12 @@ export function initFirebaseAdmin() {
 }
 
 export function hasFirestore() {
-  return firestoreAvailable && admin.apps.length > 0;
+  return firestoreAvailable && getApps().length > 0;
 }
 
 export function getFirestoreDb() {
   if (!hasFirestore()) return null;
-  return admin.firestore();
+  return getFirestore();
 }
 
 export function isAdminEmail(email) {
@@ -66,7 +68,7 @@ export async function verifyFirebaseToken(idToken) {
     initFirebaseAdmin();
   }
 
-  if (admin.apps.length === 0) {
+  if (getApps().length === 0) {
     throw new Error('Server Firebase Auth is not configured (missing FIREBASE_PROJECT_ID).');
   }
 
@@ -74,7 +76,7 @@ export async function verifyFirebaseToken(idToken) {
     throw new Error('Authentication required. Please sign in with Google.');
   }
 
-  const decoded = await admin.auth().verifyIdToken(idToken);
+  const decoded = await getAuth().verifyIdToken(idToken);
   const email = (decoded.email || '').toLowerCase();
 
   return {

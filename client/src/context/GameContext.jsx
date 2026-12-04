@@ -35,20 +35,36 @@ export const SocketProvider = ({ children }) => {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      setFirebaseUser(fbUser);
+    // Safety timeout so UI never hangs on loading spinner if auth check is slow
+    const fallbackTimer = setTimeout(() => {
       setAuthLoading(false);
-      if (!fbUser) {
-        setUser(null);
-        setGameState(null);
-        setPublicRooms([]);
-        setChatMessages([]);
-        setReactions([]);
-        setAdminUsers([]);
-      }
-    });
+    }, 2500);
 
-    return () => unsubscribe();
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (fbUser) => {
+        clearTimeout(fallbackTimer);
+        setFirebaseUser(fbUser);
+        setAuthLoading(false);
+        if (!fbUser) {
+          setUser(null);
+          setGameState(null);
+          setPublicRooms([]);
+          setChatMessages([]);
+          setReactions([]);
+          setAdminUsers([]);
+        }
+      },
+      () => {
+        clearTimeout(fallbackTimer);
+        setAuthLoading(false);
+      }
+    );
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
   }, []);
 
   // Initialize authenticated Socket.IO connection whenever Firebase user signs in
